@@ -44,12 +44,6 @@ interface TestClaims {
   readonly nbf?: number;
 }
 
-interface Answered {
-  readonly body: string;
-  readonly headers: Headers;
-  readonly status: number;
-}
-
 interface RefusedLogin {
   readonly headers: Readonly<Record<string, string>>;
   readonly name: string;
@@ -73,6 +67,7 @@ const makeSigningKeys: Effect.Effect<SigningKeys> = Effect.gen(
     const pair = yield* Effect.promise(() =>
       crypto.subtle.generateKey(RSA_KEYGEN, true, ["sign", "verify"])
     );
+
     const publicJwk = yield* Effect.promise(() =>
       crypto.subtle.exportKey("jwk", pair.publicKey)
     );
@@ -97,6 +92,7 @@ const signJwt = (keys: SigningKeys, claims: TestClaims) =>
     const header = Base64Url.encode(
       JSON.stringify({ alg: "RS256", kid: KEY_ID })
     );
+
     const payload = Base64Url.encode(JSON.stringify(claims));
 
     const signature = yield* Effect.promise(() =>
@@ -205,6 +201,7 @@ describe("verifyAccessJwt", () => {
   it.effect("accepts a signed token with the right audience and issuer", () =>
     Effect.gen(function* acceptsToken() {
       const keys = yield* makeSigningKeys;
+
       const token = yield* signJwt(keys, {
         aud: AUDIENCE,
         exp: NOW + 60,
@@ -219,6 +216,7 @@ describe("verifyAccessJwt", () => {
   it.effect("refuses an expired token", () =>
     Effect.gen(function* refusesExpired() {
       const keys = yield* makeSigningKeys;
+
       const token = yield* signJwt(keys, {
         aud: AUDIENCE,
         exp: NOW,
@@ -232,6 +230,7 @@ describe("verifyAccessJwt", () => {
   it.effect("refuses a token for another audience", () =>
     Effect.gen(function* refusesAudience() {
       const keys = yield* makeSigningKeys;
+
       const token = yield* signJwt(keys, {
         aud: "another-audience",
         exp: NOW + 60,
@@ -245,6 +244,7 @@ describe("verifyAccessJwt", () => {
   it.effect("refuses a token from another issuer", () =>
     Effect.gen(function* refusesIssuer() {
       const keys = yield* makeSigningKeys;
+
       const token = yield* signJwt(keys, {
         aud: AUDIENCE,
         exp: NOW + 60,
@@ -269,6 +269,7 @@ describe("createHelpAdminHandler", () => {
   it.effect("answers the admin API with a bearer login", () =>
     Effect.gen(function* listsConversations() {
       const keys = yield* makeSigningKeys;
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(
           handler,
@@ -291,11 +292,13 @@ describe("createHelpAdminHandler", () => {
   it.effect("answers the admin API from a valid Access token", () =>
     Effect.gen(function* answersUnderBasePath() {
       const keys = yield* makeSigningKeys;
+
       const token = yield* signJwt(keys, {
         aud: AUDIENCE,
         exp: NOW + 60,
         iss: ORIGIN,
       });
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(
           handler,
@@ -313,6 +316,7 @@ describe("createHelpAdminHandler", () => {
   it.effect("accepts a handoff through the admin API", () =>
     Effect.gen(function* acceptsHandoff() {
       const keys = yield* makeSigningKeys;
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(
           handler,
@@ -356,6 +360,7 @@ describe("createHelpAdminHandler", () => {
     () =>
       Effect.gen(function* redirectsAdminPage() {
         const keys = yield* makeSigningKeys;
+
         const answered = yield* withAdminHandler(keys, (handler) =>
           answerOf(handler, new Request(`${SITE}/admin`, { method: "GET" }))
         );
@@ -370,6 +375,7 @@ describe("createHelpAdminHandler", () => {
   it.effect("refuses an unauthenticated admin write with 401", () =>
     Effect.gen(function* refusesAdminWrite() {
       const keys = yield* makeSigningKeys;
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(handler, new Request(`${SITE}/admin`, { method: "POST" }))
       );
@@ -382,6 +388,7 @@ describe("createHelpAdminHandler", () => {
   it.effect("hands an authenticated admin page to the page layer", () =>
     Effect.gen(function* handsAdminPage() {
       const keys = yield* makeSigningKeys;
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(
           handler,
@@ -399,6 +406,7 @@ describe("createHelpAdminHandler", () => {
   it.effect("ignores routes that are not admin routes", () =>
     Effect.gen(function* ignoresOtherRoutes() {
       const keys = yield* makeSigningKeys;
+
       const answered = yield* withAdminHandler(keys, (handler) =>
         answerOf(
           handler,

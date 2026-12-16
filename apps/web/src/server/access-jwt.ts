@@ -1,7 +1,8 @@
 import { AccessLogin, sameText } from "@rat-stack/core/admin-access";
 import { Clock, Effect, Layer, Option, Result, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClientRequest } from "effect/http";
+import type { HttpClient } from "effect/http";
 
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/u;
 
@@ -40,7 +41,7 @@ export type AccessJwksDocument = typeof AccessJwksDocumentSchema.Type;
 
 export type JwksFetcher = (
   teamOrigin: string
-) => Effect.Effect<AccessJwksDocument, never>;
+) => Effect.Effect<AccessJwksDocument>;
 
 export interface AccessJwtVerifier {
   readonly audience: string;
@@ -81,6 +82,7 @@ const teamOriginOf = (teamDomain: string): string | undefined => {
 
   try {
     const parsed = new URL(withScheme);
+
     const valid =
       (parsed.protocol === "https:" || parsed.protocol === "http:") &&
       parsed.username === "" &&
@@ -288,7 +290,7 @@ export const accessLoginUrlOf = (
     return undefined;
   }
 
-  const hostname = new URL(request.url).hostname;
+  const { hostname } = new URL(request.url);
 
   return `${origin}/cdn-cgi/access/login/${hostname}?redirect_url=${encodeURIComponent(route)}`;
 };
@@ -320,6 +322,7 @@ export const createHttpJwksFetcher =
       const request = HttpClientRequest.get(
         `${teamOrigin}/cdn-cgi/access/certs`
       );
+
       const response = yield* client.execute(request);
 
       if (response.status < 200 || response.status > 299) {
@@ -327,6 +330,7 @@ export const createHttpJwksFetcher =
       }
 
       const body = yield* response.text;
+
       const decoded = Schema.decodeUnknownOption(
         Schema.fromJsonString(AccessJwksDocumentSchema)
       )(body);
