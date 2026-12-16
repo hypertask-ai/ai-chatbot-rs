@@ -487,6 +487,7 @@ describe("chat stores over a local D1 database", () => {
           ).toBe(false);
 
           const allRecent = yield* stores.conversations.listRecentForVisitor({
+            secretHash: undefined,
             visitorId: "visitor-1",
           });
 
