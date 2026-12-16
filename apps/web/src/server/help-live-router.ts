@@ -185,7 +185,16 @@ export const makeHelpLiveRouter = (
     }
 
     if (method === "GET" && isAdminPageRoute(route)) {
-      return yield* adminPageAnswer(request);
+      return yield* adminPageAnswer(request).pipe(
+        Effect.catch(() =>
+          Effect.succeed(
+            new Response("The admin page could not be rendered", {
+              headers: { "x-robots-tag": "noindex, nofollow" },
+              status: 500,
+            })
+          )
+        )
+      );
     }
 
     return null;
