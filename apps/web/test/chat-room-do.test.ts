@@ -92,6 +92,13 @@ const harness = Effect.gen(function* createHarness() {
 
       return { client: fake.socket, server: fake.socket };
     },
+    upgradeResponseFactory: () => {
+      const response = new Response(null);
+
+      Object.defineProperty(response, "status", { value: 101 });
+
+      return response;
+    },
   });
 
   const connect = (role: string) =>

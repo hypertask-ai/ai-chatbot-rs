@@ -36,8 +36,13 @@ export interface ChatRoomSocketPair {
 
 export type ChatRoomPairFactory = () => ChatRoomSocketPair;
 
+export type ChatRoomUpgradeResponseFactory = (
+  client: ChatRoomSocket
+) => Response;
+
 export interface ChatRoomHandlerOptions {
   readonly pairFactory?: ChatRoomPairFactory;
+  readonly upgradeResponseFactory?: ChatRoomUpgradeResponseFactory;
 }
 
 export interface ChatRoomHandler {
@@ -116,6 +121,10 @@ export const createChatRoomHandler = (
   Effect.gen(function* createChatRoomHandlerRuntime() {
     const room = yield* ChatRoomCore.makeChatRoom;
     const pairFactory = options?.pairFactory ?? cloudflarePairFactory;
+
+    const buildUpgradeResponse =
+      options?.upgradeResponseFactory ?? upgradeResponse;
+
     let nextSession = 0;
 
     const handleBroadcast = (request: Request) =>
@@ -183,7 +192,7 @@ export const createChatRoomHandler = (
           },
         });
 
-        return upgradeResponse(client);
+        return buildUpgradeResponse(client);
       });
 
     const fetch = (request: Request) =>
