@@ -124,6 +124,11 @@
       "import": "./dist/help-plans.js",
       "default": "./dist/help-plans.js"
     },
+    "./help-docs-sync": {
+      "types": "./src/help-docs-sync.ts",
+      "import": "./dist/help-docs-sync.js",
+      "default": "./dist/help-docs-sync.js"
+    },
     "./help-articles": {
       "types": "./src/help-articles.ts",
       "import": "./dist/help-articles.js",
