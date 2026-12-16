@@ -18,9 +18,7 @@ import type {
   ExistingArticleRow,
 } from "../packages/core/src/help-docs-sync.ts";
 
-interface RequestHeaders {
-  [header: string]: string;
-}
+type RequestHeaders = Readonly<Record<string, string>>;
 
 const MARKDOWN = new Set([".md", ".mdx", ".markdown"]);
 
@@ -112,13 +110,13 @@ const requestD1 = async (
   token: string,
   input: RequestInput
 ): Promise<string> => {
-  const headers: RequestHeaders = {
-    Authorization: `Bearer ${token}`,
-  };
-
-  if (input.body !== undefined) {
-    headers["Content-Type"] = "application/json";
-  }
+  const headers: RequestHeaders =
+    input.body === undefined
+      ? { Authorization: `Bearer ${token}` }
+      : {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        };
 
   const init: RequestInit = { headers, method: input.method };
 

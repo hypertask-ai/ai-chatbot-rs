@@ -1,6 +1,4 @@
-interface CategoryLookup {
-  readonly [name: string]: string;
-}
+type CategoryLookup = Readonly<Record<string, string>>;
 
 interface DocsMarkdownContent {
   readonly content: string;
@@ -292,7 +290,7 @@ const readJsx = (source: string, start: number): JsxElement | null => {
     }
 
     const attrName = attr.groups?.attrName;
-    const rawAttr = attr[0];
+    const [rawAttr = ""] = attr;
 
     if (attrName !== undefined && rawAttr.includes("=")) {
       attrs[attrName] =
@@ -314,39 +312,39 @@ const isInternalText = (text: string): boolean =>
   /flag:[a-z0-9_]+/iu.test(text) ||
   /behind a feature flag/iu.test(text);
 
+const componentMarkdown = (element: JsxElement): string => {
+  const children = replaceComponents(element.children);
+  const title = element.attrs.title ?? "";
+  const href = element.attrs.href ?? "";
+  const description = element.attrs.description ?? "";
+  const labelText = element.attrs.label ?? "";
+
+  if (element.name === "Aside" && isInternalText(`${title}\n${children}`)) {
+    return "\n";
+  }
+
+  if (
+    element.name === "LinkCard" ||
+    (element.name === "Card" && (href !== "" || title !== ""))
+  ) {
+    const displayTitle = title === "" ? "Link" : title;
+
+    const link =
+      href === "" ? `**${displayTitle}**` : `[${displayTitle}](${href})`;
+
+    return `\n\n${link}\n\n${description}\n\n${children}\n`;
+  }
+
+  if (element.name === "TabItem") {
+    const label = labelText === "" ? "" : `### ${labelText}\n\n`;
+
+    return `\n\n${label}${children}\n`;
+  }
+
+  return `\n${children}\n`;
+};
+
 const replaceComponents = (source: string): string => {
-  const componentMarkdown = (element: JsxElement): string => {
-    const children = replaceComponents(element.children);
-    const title = element.attrs.title ?? "";
-    const href = element.attrs.href ?? "";
-    const description = element.attrs.description ?? "";
-    const labelText = element.attrs.label ?? "";
-
-    if (element.name === "Aside" && isInternalText(`${title}\n${children}`)) {
-      return "\n";
-    }
-
-    if (
-      element.name === "LinkCard" ||
-      (element.name === "Card" && (href !== "" || title !== ""))
-    ) {
-      const displayTitle = title === "" ? "Link" : title;
-
-      const link =
-        href === "" ? `**${displayTitle}**` : `[${displayTitle}](${href})`;
-
-      return `\n\n${link}\n\n${description}\n\n${children}\n`;
-    }
-
-    if (element.name === "TabItem") {
-      const label = labelText === "" ? "" : `### ${labelText}\n\n`;
-
-      return `\n\n${label}${children}\n`;
-    }
-
-    return `\n${children}\n`;
-  };
-
   let out = "";
 
   for (let index = 0; index < source.length; index += 1) {
@@ -537,9 +535,9 @@ const stripInternalNotes = (text: string): string => {
 
 const repairEscapedNewlines = (prose: string): string =>
   prose
-    .replaceAll(/\\\\n\\\\n/gu, "\n\n")
-    .replaceAll(/\\n\\n/gu, "\n\n")
-    .replaceAll(/\.\*\*\n\n\*\*/gu, ".\n\n**");
+    .replaceAll("\\\\n\\\\n", "\n\n")
+    .replaceAll("\\n\\n", "\n\n")
+    .replaceAll(".**\n\n**", ".\n\n**");
 
 const htmlListsToMarkdown = (text: string): string =>
   text.replaceAll(
@@ -588,16 +586,39 @@ const flattenHtml = (prose: string): string => {
     .join("\n");
 };
 
+const stripJsxComments = (text: string): string => {
+  let out = "";
+  let index = 0;
+
+  while (index < text.length) {
+    const open = text.indexOf("{{/*", index);
+
+    if (open === -1) {
+      out += text.slice(index);
+      break;
+    }
+
+    const close = text.indexOf("*/}}", open + 4);
+
+    if (close === -1) {
+      out += text.slice(index);
+      break;
+    }
+
+    out += text.slice(index, open);
+    index = close + 4;
+  }
+
+  return out;
+};
+
 const cleanProse = (prose: string): string => {
   const withoutImports = prose
     .split("\n")
     .map((line) => (/^[ \t]*import[ \t]/u.test(line) ? "" : line))
     .join("\n");
 
-  const withoutComments = withoutImports.replaceAll(
-    /\{\/\*[\s\S]*?\*\/\}/gu,
-    ""
-  );
+  const withoutComments = stripJsxComments(withoutImports);
 
   const withoutExports = withoutComments.replaceAll(
     /^\s*export const [A-Z][A-Za-z0-9]*\s*=\s*\([\s\S]*?^\);\s*$/gmu,
@@ -731,8 +752,8 @@ export const resolveDocsHref = (href: string, fromPath: string): string => {
   }
 
   const hashAt = raw.indexOf("#");
-  const hash = hashAt !== -1 ? raw.slice(hashAt) : "";
-  let path = hashAt !== -1 ? raw.slice(0, hashAt) : raw;
+  const hash = hashAt === -1 ? "" : raw.slice(hashAt);
+  let path = hashAt === -1 ? raw : raw.slice(0, hashAt);
 
   if (!path.startsWith("/")) {
     const dir = normalizeDocPath(fromPath).replace(/[^/]*$/u, "");
@@ -787,6 +808,90 @@ const resolveLinks = (text: string, fromPath: string): string =>
       )
   );
 
+const stripMarkdownLinks = (text: string): string => {
+  let out = "";
+  let index = 0;
+
+  while (index < text.length) {
+    const open = text.indexOf("[", index);
+
+    if (open === -1) {
+      out += text.slice(index);
+      break;
+    }
+
+    let labelEnd = open + 1;
+
+    while (
+      labelEnd < text.length &&
+      characterAt(text, labelEnd) !== "]" &&
+      characterAt(text, labelEnd) !== "\n"
+    ) {
+      labelEnd += 1;
+    }
+
+    const hasLabel =
+      labelEnd > open + 1 &&
+      labelEnd < text.length &&
+      characterAt(text, labelEnd) === "]";
+
+    if (!hasLabel) {
+      if (labelEnd >= text.length || characterAt(text, labelEnd) === "\n") {
+        out += text.slice(index, labelEnd);
+        index = labelEnd;
+        continue;
+      }
+
+      out += text.slice(index, open + 1);
+      index = open + 1;
+      continue;
+    }
+
+    if (characterAt(text, labelEnd + 1) !== "(") {
+      out += text.slice(index, labelEnd + 1);
+      index = labelEnd + 1;
+      continue;
+    }
+
+    let hrefEnd = labelEnd + 2;
+
+    while (
+      hrefEnd < text.length &&
+      characterAt(text, hrefEnd) !== ")" &&
+      characterAt(text, hrefEnd) !== "\n"
+    ) {
+      hrefEnd += 1;
+    }
+
+    if (
+      hrefEnd > labelEnd + 2 &&
+      hrefEnd < text.length &&
+      characterAt(text, hrefEnd) === ")"
+    ) {
+      out += text.slice(index, open) + text.slice(open + 1, labelEnd);
+      index = hrefEnd + 1;
+      continue;
+    }
+
+    if (hrefEnd < text.length && characterAt(text, hrefEnd) === ")") {
+      out += text.slice(index, hrefEnd + 1);
+      index = hrefEnd + 1;
+      continue;
+    }
+
+    if (hrefEnd >= text.length || characterAt(text, hrefEnd) === "\n") {
+      out += text.slice(index, hrefEnd);
+      index = hrefEnd;
+      continue;
+    }
+
+    out += text.slice(index, open + 1);
+    index = open + 1;
+  }
+
+  return out;
+};
+
 export const docsExcerpt = (description: string, content: string): string => {
   const trimmed = description.trim();
 
@@ -805,8 +910,7 @@ export const docsExcerpt = (description: string, content: string): string => {
           ) ?? "")
       : trimmed;
 
-  const plain = seed
-    .replaceAll(/\[(?<label>[^\]\n]+)\]\((?<href>[^)\n]+)\)/gu, "$<label>")
+  const plain = stripMarkdownLinks(seed)
     .replaceAll(/[*_`>#]/gu, "")
     .replaceAll(/\s+/gu, " ")
     .trim();
