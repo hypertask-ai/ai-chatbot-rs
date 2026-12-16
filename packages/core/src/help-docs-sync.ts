@@ -1,5 +1,3 @@
-import { plainTextOf } from "./help-article-html.js";
-
 type CategoryLookup = Readonly<Record<string, string>>;
 
 interface DocsMarkdownContent {
@@ -549,6 +547,36 @@ const repairEscapedNewlines = (prose: string): string =>
     .replaceAll("\\n\\n", "\n\n")
     .replaceAll(".**\n\n**", ".\n\n**");
 
+const stripDivTags = (text: string): string => {
+  const lower = text.toLowerCase();
+  let out = "";
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const open = lower.indexOf("<div", cursor);
+    const close = lower.indexOf("</div", cursor);
+    const candidates = [open, close].filter((pos) => pos !== -1);
+
+    if (candidates.length === 0) {
+      out += text.slice(cursor);
+      break;
+    }
+
+    const next = Math.min(...candidates);
+    const end = text.indexOf(">", next);
+
+    if (end === -1) {
+      out += text.slice(cursor);
+      break;
+    }
+
+    out += `${text.slice(cursor, next)} `;
+    cursor = end + 1;
+  }
+
+  return out;
+};
+
 const htmlListsToMarkdown = (text: string): string =>
   text.replaceAll(
     /<(?<listTag>ol|ul)\b[^>]*>(?<inner>[\s\S]*?)<\/\k<listTag>>/giu,
@@ -560,7 +588,7 @@ const htmlListsToMarkdown = (text: string): string =>
       for (const found of inner.matchAll(
         /<li\b[^>]*>(?<item>[\s\S]*?)<\/li>/giu
       )) {
-        const item = plainTextOf(found.groups?.item ?? "", " ")
+        const item = stripDivTags(found.groups?.item ?? "")
           .replaceAll(/\s+/gu, " ")
           .trim();
 
