@@ -316,6 +316,12 @@ importers:
       '@rat-stack/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@rat-stack/haiku':
+        specifier: workspace:*
+        version: link:../../packages/haiku
+      '@rat-stack/telegram':
+        specifier: workspace:*
+        version: link:../../packages/telegram
       '@stylexjs/stylex':
         specifier: 0.19.1
         version: 0.19.1
