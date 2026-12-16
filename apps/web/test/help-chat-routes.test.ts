@@ -116,7 +116,7 @@ const payloadOf = (frame: string): string =>
 const eventsOf = (body: string): Effect.Effect<readonly StreamEvent[]> =>
   Effect.forEach(
     body.split("\n\n").filter((frame) => frame.trim() !== ""),
-    (frame) => decodeStreamEvent(payloadOf(frame))
+    (frame) => decodeStreamEvent(payloadOf(frame)).pipe(Effect.orDie)
   );
 
 const messageRequest = (body: string, evalToken?: string): Request => {

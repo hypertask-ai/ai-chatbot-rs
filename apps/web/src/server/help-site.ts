@@ -3,11 +3,6 @@ import { Effect } from "effect";
 import { sitePath, stripBasePath } from "../site-base-path.js";
 import { withCors } from "./embed-cors.js";
 import { answerHelpApi, isHelpApiRoute } from "./help-api.js";
-import {
-  HELP_CHAT_MESSAGE_PATH,
-  HELP_CHAT_SESSION_PATH,
-  defaultHelpChatRoutes,
-} from "./help-chat-routes.js";
 
 const helpCenter = "/help";
 
@@ -59,20 +54,6 @@ export const answerHelpSite = Effect.fn("helpSite.answer")(
 
     if (request.method === "OPTIONS") {
       return answerPreflight(request);
-    }
-
-    if (request.method === "POST" && route === HELP_CHAT_MESSAGE_PATH) {
-      return withCors(
-        request,
-        yield* defaultHelpChatRoutes.answerMessage(request)
-      );
-    }
-
-    if (answersPage && route === HELP_CHAT_SESSION_PATH) {
-      return withCors(
-        request,
-        yield* defaultHelpChatRoutes.answerSession(request)
-      );
     }
 
     if (answersPage && isHelpApiRoute(route)) {
