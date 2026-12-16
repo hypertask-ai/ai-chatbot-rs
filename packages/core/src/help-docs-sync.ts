@@ -24,7 +24,7 @@ export const AI_ALLOWANCE_REPLACEMENTS: readonly (readonly [string, string])[] =
     ],
   ];
 
-export const LEGACY_CATEGORY_NAMES: CategoryLookup = {
+export const LEGACY_CATEGORY_NAMES = {
   General: "General",
   "cat-12128993": "Getting Started",
   "cat-12129602": "Boards & tickets",
@@ -32,7 +32,7 @@ export const LEGACY_CATEGORY_NAMES: CategoryLookup = {
   "cat-12130247": "AI & Productivity",
   "cat-12130248": "Settings & Preferences",
   "cat-12130250": "Keyboard Shortcuts",
-};
+} satisfies CategoryLookup;
 
 export const HELP_CATEGORY_ORDER = [
   "Getting Started",
@@ -48,7 +48,7 @@ export const HELP_CATEGORY_ORDER = [
   "General",
 ];
 
-const CATEGORY_ICONS: CategoryLookup = {
+const CATEGORY_ICONS = {
   "AI & Productivity": "&#x2728;",
   Agents: "&#x1F4BB;",
   "Boards & Navigation": "&#x1F4CB;",
@@ -60,17 +60,17 @@ const CATEGORY_ICONS: CategoryLookup = {
   "Getting Started": "&#x1F680;",
   "Keyboard Shortcuts": "&#x2328;",
   "Settings & Preferences": "&#x1F527;",
-};
+} satisfies CategoryLookup;
 
-const FOLDER_CATEGORY: CategoryLookup = {
+const FOLDER_CATEGORY = {
   api: "Agents",
   changelog: "Changelog",
   cli: "Agents",
   "getting-started": "Getting Started",
   mcp: "Agents",
-};
+} satisfies CategoryLookup;
 
-const FEATURE_CATEGORY: CategoryLookup = {
+const FEATURE_CATEGORY = {
   "agent-chat": "Agents",
   agents: "Agents",
   "agents-dashboard": "Agents",
@@ -103,7 +103,7 @@ const FEATURE_CATEGORY: CategoryLookup = {
   "table-view": "Boards & tickets",
   tasks: "Boards & tickets",
   "time-tracking": "Boards & tickets",
-};
+} satisfies CategoryLookup;
 
 export const EXCLUDED_DOC_PATHS = new Set([
   "index.mdx",
@@ -312,8 +312,16 @@ const isInternalText = (text: string): boolean =>
   /flag:[a-z0-9_]+/iu.test(text) ||
   /behind a feature flag/iu.test(text);
 
-const componentMarkdown = (element: JsxElement): string => {
-  const children = replaceComponents(element.children);
+const lookupCategory = (
+  table: CategoryLookup,
+  key: string
+): string | undefined => table[key];
+
+const componentMarkdown = (
+  element: JsxElement,
+  renderChildren: (source: string) => string
+): string => {
+  const children = renderChildren(element.children);
   const title = element.attrs.title ?? "";
   const href = element.attrs.href ?? "";
   const description = element.attrs.description ?? "";
@@ -355,7 +363,7 @@ const replaceComponents = (source: string): string => {
       const parsed = readJsx(source, index);
 
       if (parsed !== null) {
-        out += componentMarkdown(parsed);
+        out += componentMarkdown(parsed, replaceComponents);
         index = parsed.end - 1;
         continue;
       }
@@ -660,11 +668,11 @@ export const helpCategoryName = (
     return "General";
   }
 
-  return LEGACY_CATEGORY_NAMES[category] ?? category;
+  return lookupCategory(LEGACY_CATEGORY_NAMES, category) ?? category;
 };
 
 export const categoryIcon = (name: string): string =>
-  CATEGORY_ICONS[name] ?? "&#x1F4C4;";
+  lookupCategory(CATEGORY_ICONS, name) ?? "&#x1F4C4;";
 
 export const compareHelpCategories = (left: string, right: string): number => {
   const leftIndex = HELP_CATEGORY_ORDER.indexOf(left);
@@ -686,7 +694,7 @@ export const docsCategory = (relativePath: string, title: string): string => {
   const leaf = parts.at(-1) ?? "";
 
   if (folder !== "" && folder !== "features") {
-    const mapped = FOLDER_CATEGORY[folder];
+    const mapped = lookupCategory(FOLDER_CATEGORY, folder);
 
     if (mapped !== undefined) {
       return mapped;
@@ -694,7 +702,7 @@ export const docsCategory = (relativePath: string, title: string): string => {
   }
 
   if (folder === "features") {
-    const mapped = FEATURE_CATEGORY[leaf];
+    const mapped = lookupCategory(FEATURE_CATEGORY, leaf);
 
     if (mapped !== undefined) {
       return mapped;
@@ -808,6 +816,49 @@ const resolveLinks = (text: string, fromPath: string): string =>
       )
   );
 
+const scanUntilDelimiter = (
+  text: string,
+  start: number,
+  delimiter: string
+): number => {
+  let cursor = start;
+
+  while (
+    cursor < text.length &&
+    characterAt(text, cursor) !== delimiter &&
+    characterAt(text, cursor) !== "\n"
+  ) {
+    cursor += 1;
+  }
+
+  return cursor;
+};
+
+const readMarkdownLink = (text: string, open: number) => {
+  const labelEnd = scanUntilDelimiter(text, open + 1, "]");
+
+  if (
+    labelEnd <= open + 1 ||
+    labelEnd >= text.length ||
+    characterAt(text, labelEnd) !== "]" ||
+    characterAt(text, labelEnd + 1) !== "("
+  ) {
+    return null;
+  }
+
+  const hrefEnd = scanUntilDelimiter(text, labelEnd + 2, ")");
+
+  if (
+    hrefEnd <= labelEnd + 2 ||
+    hrefEnd >= text.length ||
+    characterAt(text, hrefEnd) !== ")"
+  ) {
+    return null;
+  }
+
+  return { end: hrefEnd + 1, label: text.slice(open + 1, labelEnd) };
+};
+
 const stripMarkdownLinks = (text: string): string => {
   let out = "";
   let index = 0;
@@ -820,68 +871,11 @@ const stripMarkdownLinks = (text: string): string => {
       break;
     }
 
-    let labelEnd = open + 1;
+    const link = readMarkdownLink(text, open);
 
-    while (
-      labelEnd < text.length &&
-      characterAt(text, labelEnd) !== "]" &&
-      characterAt(text, labelEnd) !== "\n"
-    ) {
-      labelEnd += 1;
-    }
-
-    const hasLabel =
-      labelEnd > open + 1 &&
-      labelEnd < text.length &&
-      characterAt(text, labelEnd) === "]";
-
-    if (!hasLabel) {
-      if (labelEnd >= text.length || characterAt(text, labelEnd) === "\n") {
-        out += text.slice(index, labelEnd);
-        index = labelEnd;
-        continue;
-      }
-
-      out += text.slice(index, open + 1);
-      index = open + 1;
-      continue;
-    }
-
-    if (characterAt(text, labelEnd + 1) !== "(") {
-      out += text.slice(index, labelEnd + 1);
-      index = labelEnd + 1;
-      continue;
-    }
-
-    let hrefEnd = labelEnd + 2;
-
-    while (
-      hrefEnd < text.length &&
-      characterAt(text, hrefEnd) !== ")" &&
-      characterAt(text, hrefEnd) !== "\n"
-    ) {
-      hrefEnd += 1;
-    }
-
-    if (
-      hrefEnd > labelEnd + 2 &&
-      hrefEnd < text.length &&
-      characterAt(text, hrefEnd) === ")"
-    ) {
-      out += text.slice(index, open) + text.slice(open + 1, labelEnd);
-      index = hrefEnd + 1;
-      continue;
-    }
-
-    if (hrefEnd < text.length && characterAt(text, hrefEnd) === ")") {
-      out += text.slice(index, hrefEnd + 1);
-      index = hrefEnd + 1;
-      continue;
-    }
-
-    if (hrefEnd >= text.length || characterAt(text, hrefEnd) === "\n") {
-      out += text.slice(index, hrefEnd);
-      index = hrefEnd;
+    if (link !== null) {
+      out += text.slice(index, open) + link.label;
+      index = link.end;
       continue;
     }
 
