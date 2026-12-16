@@ -35,21 +35,36 @@ export const ListRecentRunsInputSchema = Schema.Struct({
 export type ListRecentRunsInput = typeof ListRecentRunsInputSchema.Type;
 
 export const DatabaseOperationSchema = Schema.Literals([
+  "appendChatMessages",
   "archiveAdminConversations",
+  "createChatConversation",
+  "findReturningCustomer",
   "listAdminConversations",
   "listAdminMessages",
+  "listChatMessages",
   "listCustomerConversations",
   "listHelpArticles",
   "listRecent",
+  "listRecentVisitorSessions",
   "readAdminConversation",
   "readAdminUsage",
+  "readChatConversation",
+  "readChatConversationAsVisitor",
+  "readFirstAnswerCache",
   "readHelpArticle",
   "record",
+  "requestChatHandoffEmail",
+  "saveChatProfile",
   "searchHelpArticles",
   "setAdminArchived",
   "setAdminMessage",
   "setAdminStatus",
+  "setChatHandoffRequested",
   "touchAdminConversation",
+  "touchChatConversation",
+  "updateChatHandoffEmail",
+  "visitorOwnsSecret",
+  "writeFirstAnswerCache",
 ]);
 
 export type DatabaseOperation = typeof DatabaseOperationSchema.Type;
