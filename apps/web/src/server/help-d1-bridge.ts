@@ -28,13 +28,15 @@ export interface CloudflareD1Result {
 }
 
 export interface CloudflareD1PreparedStatement {
-  all(): Promise<CloudflareD1Result>;
-  bind(...values: readonly SqlParam[]): CloudflareD1PreparedStatement;
-  run(): Promise<CloudflareD1Result>;
+  readonly all: () => Promise<CloudflareD1Result>;
+  readonly bind: (
+    ...values: readonly SqlParam[]
+  ) => CloudflareD1PreparedStatement;
+  readonly run: () => Promise<CloudflareD1Result>;
 }
 
 export interface CloudflareD1Database {
-  prepare(query: string): CloudflareD1PreparedStatement;
+  readonly prepare: (query: string) => CloudflareD1PreparedStatement;
 }
 
 export interface D1HelpStores {
