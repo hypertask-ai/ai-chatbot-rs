@@ -3,6 +3,8 @@ import { Effect } from "effect";
 import { sitePath, stripBasePath } from "../site-base-path.js";
 import { withCors } from "./embed-cors.js";
 import { answerHelpApi, isHelpApiRoute } from "./help-api.js";
+import { answerHelpLiveRequest } from "./help-live-runtime.js";
+import type { HelpLiveWorkerEnv } from "./help-live-runtime.js";
 
 const helpCenter = "/help";
 
@@ -46,14 +48,25 @@ const answerAdminLogin = (request: Request, route: string): Response =>
     })
   );
 
-export const answerHelpSite = Effect.fn("helpSite.answer")(
-  function* answerHelpSite(request: Request) {
+export const answerHelpSite = <RoomId = unknown>(
+  request: Request,
+  env?: HelpLiveWorkerEnv<RoomId>
+): Effect.Effect<Response | null> =>
+  Effect.gen(function* handleHelpSiteRequest() {
     const { pathname } = new URL(request.url);
     const route = routeOf(pathname);
     const answersPage = request.method === "GET" || request.method === "HEAD";
 
     if (request.method === "OPTIONS") {
       return answerPreflight(request);
+    }
+
+    if (env !== undefined) {
+      const live = yield* answerHelpLiveRequest(request, env);
+
+      if (live !== null) {
+        return live;
+      }
     }
 
     if (answersPage && isHelpApiRoute(route)) {
@@ -69,5 +82,4 @@ export const answerHelpSite = Effect.fn("helpSite.answer")(
     }
 
     return null;
-  }
-);
+  });
