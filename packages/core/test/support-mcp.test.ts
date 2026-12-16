@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import type { Schema } from "effect";
 
 import {
   dispatchSupportTool,
@@ -10,34 +11,27 @@ import {
   unresolvedOlderThan,
   unresolvedRowOf,
 } from "../src/support-mcp.js";
-import type {
-  SupportFetch,
-  SupportFetchRequest,
-  SupportToolConfig,
-} from "../src/support-mcp.js";
+import type { SupportFetch, SupportFetchRequest } from "../src/support-mcp.js";
 
 interface RecordedRequest {
   readonly request: SupportFetchRequest;
   readonly url: string;
 }
 
-const mockConfig = (
-  payload: unknown,
-  token: string = "test-admin-token"
-): {
-  readonly calls: RecordedRequest[];
-  readonly config: SupportToolConfig;
-} => {
+const mockConfig = (payload: Schema.Json, token = "test-admin-token") => {
   const calls: RecordedRequest[] = [];
+
   const mockFetch: SupportFetch = (url, request) =>
     Effect.sync(() => {
       calls.push({ request, url });
+
       return {
         json: () => Effect.succeed(payload),
         ok: true,
         status: 200,
       };
     });
+
   return {
     calls,
     config: {
@@ -57,8 +51,11 @@ describe("support MCP tools", () => {
   it("registers all 13 tool names", () => {
     expect(SUPPORT_TOOL_NAMES).toHaveLength(13);
     expect([...SUPPORT_TOOL_NAMES]).toEqual(
-      [...SUPPORT_TOOL_NAMES].sort((left, right) => left.localeCompare(right))
+      [...SUPPORT_TOOL_NAMES].toSorted((left, right) =>
+        left.localeCompare(right)
+      )
     );
+
     for (const name of SUPPORT_TOOL_NAMES) {
       expect(SUPPORT_TOOLS[name]).toBeDefined();
     }
@@ -67,11 +64,13 @@ describe("support MCP tools", () => {
   it.effect("sends the admin bearer token and refuses a missing one", () =>
     Effect.gen(function* sendsBearerToken() {
       const { calls, config } = mockConfig({ id: "msg-1" });
+
       const outcome = yield* dispatchSupportTool(
         "accept_handoff",
         { conversation_id: "conv-1" },
         config
       );
+
       expect(outcome.content[0]?.text).toContain("human mode");
       expect(calls[0]?.url).toBe(
         "https://help.example/admin/api/conversations/conv-1/accept"
@@ -82,6 +81,7 @@ describe("support MCP tools", () => {
       );
 
       const missing = mockConfig({}, "");
+
       const error = yield* Effect.flip(
         dispatchSupportTool(
           "close_conversation",
@@ -89,6 +89,7 @@ describe("support MCP tools", () => {
           missing.config
         )
       );
+
       expect(error.message).toContain("ADMIN_PASSWORD");
       expect(missing.calls).toHaveLength(0);
     })
@@ -111,6 +112,7 @@ describe("support MCP tools", () => {
         ],
         success: true,
       });
+
       const outcome = yield* dispatchSupportTool("list_articles", {}, config);
       expect(outcome.content[0]?.text).toContain("1 article(s)");
       expect(outcome.content[0]?.text).toContain("Billing");
@@ -124,11 +126,13 @@ describe("support MCP tools", () => {
   it.effect("dispatches write tools with the reply body", () =>
     Effect.gen(function* dispatchesWriteTool() {
       const { calls, config } = mockConfig({ id: "msg-42" });
+
       const outcome = yield* dispatchSupportTool(
         "reply_to_conversation",
         { conversation_id: "conv-7", message: "On it" },
         config
       );
+
       expect(outcome.content[0]?.text).toBe("Reply sent (msg ID: msg-42).");
       expect(calls[0]?.url).toBe(
         "https://help.example/admin/api/conversations/conv-7/message"
@@ -147,6 +151,7 @@ describe("support MCP tools", () => {
       visitor_email: "visitor@example.com",
       visitor_name: "Visitor",
     });
+
     const answered = unresolvedRowOf({
       id: "conv-2",
       last_admin_reply_time: 2000,
@@ -156,6 +161,7 @@ describe("support MCP tools", () => {
       visitor_email: "",
       visitor_name: "",
     });
+
     const reopened = unresolvedRowOf({
       id: "conv-3",
       last_admin_reply_time: 1500,
@@ -165,6 +171,7 @@ describe("support MCP tools", () => {
       visitor_email: "",
       visitor_name: "",
     });
+
     expect(unresolvedNeedsReply(waiting)).toBe(true);
     expect(unresolvedNeedsReply(answered)).toBe(false);
     expect(unresolvedNeedsReply(reopened)).toBe(true);
@@ -196,12 +203,14 @@ describe("support MCP tools", () => {
             visitor_name: "",
           },
         ]);
+
         const rows = yield* fetchUnresolvedConversations({
           adminToken: config.adminToken,
           fetch: config.fetch,
           helpSiteUrl: config.helpSiteUrl,
           nowSeconds: 4000,
         });
+
         expect(rows).toHaveLength(1);
         expect(rows[0]?.id).toBe("conv-1");
         expect(calls[0]?.url).toBe(

@@ -1,4 +1,8 @@
-import { DateTime, Effect, Schema } from "effect";
+import { DateTime, Effect, Option, Schema } from "effect";
+
+import type { SupportFetchError } from "./support-fetch-error.js";
+
+export { SupportFetchError } from "./support-fetch-error.js";
 
 export const SUPPORT_TOOL_NAMES = [
   "accept_handoff",
@@ -30,18 +34,6 @@ export interface SupportFetchResponse {
   readonly json: () => Effect.Effect<unknown, SupportFetchError>;
   readonly ok: boolean;
   readonly status: number;
-}
-
-export class SupportFetchError extends Schema.TaggedError<
-  SupportFetchError,
-  { readonly brand: unique symbol }
->()("SupportFetchError", {
-  detail: Schema.String,
-  url: Schema.String,
-}) {
-  override get message(): string {
-    return `Request to ${this.url} failed: ${this.detail}. Fix: check the URL and credentials.`;
-  }
 }
 
 export class SupportToolError extends Schema.TaggedError<
@@ -123,17 +115,76 @@ export interface UnresolvedFetchOptions {
   readonly nowSeconds: number;
 }
 
+interface AdminPostBody {
+  readonly content?: string | undefined;
+}
+
+interface D1QueryOutcome {
+  readonly meta: { readonly changes?: number | undefined } | undefined;
+  readonly results: readonly SupportRow[];
+}
+
 const D1_API_BASE = "https://api.cloudflare.com/client/v4";
 
 export const UNRESOLVED_STALE_SECONDS = 1800;
+
+const SupportRowSchema = Schema.Struct({
+  category: Schema.optional(Schema.NullOr(Schema.String)),
+  content: Schema.optional(Schema.NullOr(Schema.String)),
+  conversation_id: Schema.optional(Schema.NullOr(Schema.String)),
+  created_at: Schema.optional(Schema.NullOr(Schema.Finite)),
+  error: Schema.optional(Schema.NullOr(Schema.String)),
+  excerpt: Schema.optional(Schema.NullOr(Schema.String)),
+  has_hypertask_account: Schema.optional(Schema.NullOr(Schema.Finite)),
+  id: Schema.optional(Schema.NullOr(Schema.String)),
+  last_admin_reply_time: Schema.optional(Schema.NullOr(Schema.Finite)),
+  last_message: Schema.optional(Schema.NullOr(Schema.String)),
+  last_message_role: Schema.optional(Schema.NullOr(Schema.String)),
+  last_user_msg: Schema.optional(Schema.NullOr(Schema.String)),
+  last_user_msg_time: Schema.optional(Schema.NullOr(Schema.Finite)),
+  message_count: Schema.optional(Schema.NullOr(Schema.Finite)),
+  role: Schema.optional(Schema.NullOr(Schema.String)),
+  slug: Schema.optional(Schema.NullOr(Schema.String)),
+  status: Schema.optional(Schema.NullOr(Schema.String)),
+  title: Schema.optional(Schema.NullOr(Schema.String)),
+  updated_at: Schema.optional(Schema.NullOr(Schema.Finite)),
+  visitor_email: Schema.optional(Schema.NullOr(Schema.String)),
+  visitor_name: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+type SupportRow = typeof SupportRowSchema.Type;
+
+type SupportTextKey =
+  | "category"
+  | "content"
+  | "error"
+  | "excerpt"
+  | "id"
+  | "last_message"
+  | "last_message_role"
+  | "last_user_msg"
+  | "role"
+  | "slug"
+  | "status"
+  | "title"
+  | "visitor_email"
+  | "visitor_name";
+
+type SupportNumberKey =
+  | "created_at"
+  | "has_hypertask_account"
+  | "last_admin_reply_time"
+  | "last_user_msg_time"
+  | "message_count"
+  | "updated_at";
+
+type SupportSqlValue = string | number | null;
 
 const D1QueryResultSchema = Schema.Struct({
   meta: Schema.optional(
     Schema.Struct({ changes: Schema.optional(Schema.Finite) })
   ),
-  results: Schema.optional(
-    Schema.Array(Schema.Record(Schema.String, Schema.Unknown))
-  ),
+  results: Schema.optional(Schema.Array(SupportRowSchema)),
 });
 
 const D1ResponseSchema = Schema.Struct({
@@ -146,12 +197,26 @@ const D1ResponseSchema = Schema.Struct({
 
 const decodeD1Response = Schema.decodeUnknownEffect(D1ResponseSchema);
 
-const JsonObjectSchema = Schema.Record(Schema.String, Schema.Unknown);
-
-const decodeJsonObject = Schema.decodeUnknownEffect(JsonObjectSchema);
+const decodeJsonRow = Schema.decodeUnknownEffect(SupportRowSchema);
 
 const decodeJsonRows = Schema.decodeUnknownEffect(
-  Schema.Array(JsonObjectSchema)
+  Schema.Array(SupportRowSchema)
+);
+
+const CONVERSATION_STATUS_FILTERS = [
+  "all",
+  "bot",
+  "closed",
+  "handoff_requested",
+  "human",
+] as const;
+
+const ConversationStatusFilterSchema = Schema.Literals(
+  CONVERSATION_STATUS_FILTERS
+);
+
+const decodeConversationStatusFilter = Schema.decodeUnknownOption(
+  ConversationStatusFilterSchema
 );
 
 const decodeFailure = (error: Schema.SchemaError): SupportToolError =>
@@ -159,14 +224,6 @@ const decodeFailure = (error: Schema.SchemaError): SupportToolError =>
     detail: `Invalid support response: ${error.message}`,
     fix: "check that the support endpoint returns the expected JSON shape.",
   });
-
-const conversationStatuses: Readonly<Record<string, string>> = {
-  all: "all",
-  bot: "bot",
-  closed: "closed",
-  handoff_requested: "handoff_requested",
-  human: "human",
-};
 
 const textResult = (text: string): SupportToolOutcome => ({
   content: [{ text, type: "text" }],
@@ -191,34 +248,28 @@ export const bearerAuthorization = (
 ): Effect.Effect<string, SupportToolError> =>
   requireValue(token, name).pipe(Effect.map((value) => `Bearer ${value}`));
 
-const textField = (
-  row: Readonly<Record<string, unknown>>,
-  key: string
-): string | undefined => {
-  const value = row[key];
-  return typeof value === "string" ? value : undefined;
-};
+const textField = (row: SupportRow, key: SupportTextKey): string | undefined =>
+  row[key] ?? undefined;
 
 const numberOfField = (
-  row: Readonly<Record<string, unknown>>,
-  key: string
-): number | undefined => {
-  const value = row[key];
-  return typeof value === "number" ? value : undefined;
-};
+  row: SupportRow,
+  key: SupportNumberKey
+): number | null | undefined => row[key];
+
+const textOr = (value: string | undefined, fallback: string): string =>
+  value !== undefined && value !== "" ? value : fallback;
 
 const formatTimestamp = (epoch: number | null): string => {
   if (epoch === null) {
     return "N/A";
   }
+
   return `${DateTime.formatIso(DateTime.makeUnsafe(epoch * 1000))
     .replace("T", " ")
     .slice(0, 19)} UTC`;
 };
 
-export const unresolvedRowOf = (
-  row: Readonly<Record<string, unknown>>
-): UnresolvedConversation => ({
+export const unresolvedRowOf = (row: SupportRow): UnresolvedConversation => ({
   id: textField(row, "id") ?? "",
   lastAdminReplyTime: numberOfField(row, "last_admin_reply_time") ?? null,
   lastUserMessage: textField(row, "last_user_msg") ?? "",
@@ -247,47 +298,51 @@ export const formatUnresolvedConversations = (
   if (rows.length === 0) {
     return "No unresolved conversations. All clear!";
   }
+
   const needing = rows.filter(unresolvedNeedsReply).length;
+
   const text = rows
     .map((row) => {
       const waiting = unresolvedNeedsReply(row);
+
       const minutes =
         row.lastUserMessageTime === null
           ? "?"
           : Math.round((nowSeconds - row.lastUserMessageTime) / 60);
+
       const state = waiting ? "!!! NEEDS REPLY" : "replied";
-      return `${state} [${row.status.toUpperCase()}] ${row.visitorName || "Anonymous"} <${row.visitorEmail || "no email"}>
+
+      return `${state} [${row.status.toUpperCase()}] ${textOr(row.visitorName, "Anonymous")} <${textOr(row.visitorEmail, "no email")}>
   ID: ${row.id}
   Last user msg: ${minutes} min ago
   Preview: ${row.lastUserMessage.slice(0, 100)}`;
     })
     .join("\n\n");
+
   return `${rows.length} open conversation(s), ${needing} need attention:\n\n${text}`;
 };
-
-interface D1QueryOutcome {
-  readonly meta: { readonly changes?: number | undefined } | undefined;
-  readonly results: readonly Readonly<Record<string, unknown>>[];
-}
 
 const queryD1 = (
   config: SupportToolConfig,
   sql: string,
-  params: readonly unknown[] = []
+  params: readonly SupportSqlValue[] = []
 ): Effect.Effect<D1QueryOutcome, SupportMcpError> =>
-  Effect.gen(function* queryD1() {
+  Effect.gen(function* runQueryD1() {
     const accountId = yield* requireValue(
       config.accountId,
       "CLOUDFLARE_ACCOUNT_ID"
     );
+
     const databaseId = yield* requireValue(
       config.databaseId,
       "CLOUDFLARE_DATABASE_ID"
     );
+
     const authorization = yield* bearerAuthorization(
       config.apiToken,
       "CLOUDFLARE_API_TOKEN"
     );
+
     const response = yield* config.fetch(
       `${D1_API_BASE}/accounts/${accountId}/d1/database/${databaseId}/query`,
       {
@@ -299,33 +354,40 @@ const queryD1 = (
         method: "POST",
       }
     );
+
     const payload = yield* response.json();
+
     const decoded = yield* decodeD1Response(payload).pipe(
       Effect.mapError(decodeFailure)
     );
+
     if (!decoded.success) {
       const messages = (decoded.errors ?? [])
         .map((error) => error.message)
         .join(", ");
+
       return yield* new SupportToolError({
-        detail: `D1 query failed: ${messages || "unknown error"}`,
+        detail: `D1 query failed: ${textOr(messages, "unknown error")}`,
         fix: "check the D1 credentials and SQL.",
       });
     }
-    const first = decoded.result[0];
+
+    const [first] = decoded.result;
+
     return { meta: first?.meta, results: first?.results ?? [] };
   });
 
 const adminPost = (
   config: SupportToolConfig,
   path: string,
-  body: Readonly<Record<string, unknown>> = {}
-): Effect.Effect<Readonly<Record<string, unknown>>, SupportMcpError> =>
-  Effect.gen(function* adminPost() {
+  body: AdminPostBody = {}
+): Effect.Effect<SupportRow, SupportMcpError> =>
+  Effect.gen(function* runAdminPost() {
     const authorization = yield* bearerAuthorization(
       config.adminToken,
       "ADMIN_PASSWORD"
     );
+
     const response = yield* config.fetch(`${config.adminBaseUrl}${path}`, {
       body: JSON.stringify(body),
       headers: {
@@ -334,32 +396,42 @@ const adminPost = (
       },
       method: "POST",
     });
+
     const payload = yield* response.json();
-    return yield* decodeJsonObject(payload).pipe(
-      Effect.mapError(decodeFailure)
-    );
+
+    return yield* decodeJsonRow(payload).pipe(Effect.mapError(decodeFailure));
   });
 
 const listConversations = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* listConversations() {
-    const statusValue = conversationStatuses[input.status ?? "all"];
-    if (statusValue === undefined) {
+  Effect.gen(function* runListConversations() {
+    const decodedStatus = decodeConversationStatusFilter(input.status ?? "all");
+
+    if (Option.isNone(decodedStatus)) {
       return yield* new SupportToolError({
         detail: `Unknown status ${input.status ?? ""}`,
-        fix: `use one of ${Object.keys(conversationStatuses).join(", ")}.`,
+        fix: `use one of ${CONVERSATION_STATUS_FILTERS.join(", ")}.`,
       });
     }
+
+    const statusValue = decodedStatus.value;
+
     const archived = input.archived ?? false;
+
     const limit = input.limit ?? 20;
+
     const statusFilter = statusValue === "all" ? "" : "AND c.status = ?";
-    const params: unknown[] = [archived ? 1 : 0];
+
+    const params: SupportSqlValue[] = [archived ? 1 : 0];
+
     if (statusValue !== "all") {
       params.push(statusValue);
     }
+
     params.push(limit);
+
     const { results } = yield* queryD1(
       config,
       `SELECT c.*,
@@ -374,18 +446,22 @@ const listConversations = (
     LIMIT ?`,
       params
     );
+
     if (results.length === 0) {
       return textResult("No conversations found.");
     }
+
     const text = results
       .map((row) => {
         const message = textField(row, "last_message") ?? "No messages";
-        return `[${(textField(row, "status") ?? "").toUpperCase()}] ${textField(row, "visitor_name") || "Anonymous"} <${textField(row, "visitor_email") || "no email"}>
+
+        return `[${(textField(row, "status") ?? "").toUpperCase()}] ${textOr(textField(row, "visitor_name"), "Anonymous")} <${textOr(textField(row, "visitor_email"), "no email")}>
   ID: ${textField(row, "id") ?? ""} | Messages: ${numberOfField(row, "message_count") ?? 0} | Last: ${textField(row, "last_message_role") ?? ""}
   Updated: ${formatTimestamp(numberOfField(row, "updated_at") ?? null)}
   Preview: ${message.slice(0, 100)}`;
       })
       .join("\n\n");
+
     return textResult(`${results.length} conversation(s):\n\n${text}`);
   });
 
@@ -393,11 +469,12 @@ const getConversation = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* getConversation() {
+  Effect.gen(function* runGetConversation() {
     const conversationId = yield* requireValue(
       input.conversation_id ?? "",
       "conversation_id"
     );
+
     const [conversation, messages] = yield* Effect.all(
       [
         queryD1(config, "SELECT * FROM conversations WHERE id = ?", [
@@ -411,20 +488,25 @@ const getConversation = (
       ],
       { concurrency: "unbounded" }
     );
-    const conversationRow = conversation.results[0];
+
+    const [conversationRow] = conversation.results;
+
     if (conversationRow === undefined) {
       return textResult("Conversation not found.");
     }
-    const header = `Visitor: ${textField(conversationRow, "visitor_name") || "Anonymous"} <${textField(conversationRow, "visitor_email") || "no email"}>
+
+    const header = `Visitor: ${textOr(textField(conversationRow, "visitor_name"), "Anonymous")} <${textOr(textField(conversationRow, "visitor_email"), "no email")}>
 Account: ${numberOfField(conversationRow, "has_hypertask_account") ?? 0} | Status: ${textField(conversationRow, "status") ?? ""}
 Created: ${formatTimestamp(numberOfField(conversationRow, "created_at") ?? null)} | Updated: ${formatTimestamp(numberOfField(conversationRow, "updated_at") ?? null)}
 Messages: ${messages.results.length}`;
+
     const thread = messages.results
       .map(
         (row) =>
           `[${(textField(row, "role") ?? "").toUpperCase()}] ${formatTimestamp(numberOfField(row, "created_at") ?? null)}\n${textField(row, "content") ?? ""}`
       )
       .join("\n\n---\n\n");
+
     return textResult(`${header}\n\n${"=".repeat(60)}\n\n${thread}`);
   });
 
@@ -442,9 +524,11 @@ const checkUnresolved = (
   _input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* checkUnresolved() {
+  Effect.gen(function* runCheckUnresolved() {
     const { results } = yield* queryD1(config, CHECK_UNRESOLVED_SQL);
+
     const rows = results.map(unresolvedRowOf);
+
     return textResult(formatUnresolvedConversations(rows, config.nowSeconds()));
   });
 
@@ -452,20 +536,23 @@ const listArticles = (
   _input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* listArticles() {
+  Effect.gen(function* runListArticles() {
     const { results } = yield* queryD1(
       config,
       "SELECT title, slug, excerpt, category FROM articles ORDER BY category, title"
     );
+
     if (results.length === 0) {
       return textResult("No articles.");
     }
+
     const text = results
       .map(
         (row) =>
           `[${textField(row, "category") ?? ""}] ${textField(row, "title") ?? ""}\n  /${textField(row, "slug") ?? ""}\n  ${textField(row, "excerpt") ?? ""}`
       )
       .join("\n\n");
+
     return textResult(`${results.length} article(s):\n\n${text}`);
   });
 
@@ -473,17 +560,21 @@ const getArticle = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* getArticle() {
+  Effect.gen(function* runGetArticle() {
     const slug = yield* requireValue(input.slug ?? "", "slug");
+
     const { results } = yield* queryD1(
       config,
       "SELECT * FROM articles WHERE slug = ?",
       [slug]
     );
-    const article = results[0];
+
+    const [article] = results;
+
     if (article === undefined) {
       return textResult(`Article '${slug}' not found.`);
     }
+
     return textResult(
       `# ${textField(article, "title") ?? ""}\nURL: ${config.helpSiteUrl}/help/${textField(article, "slug") ?? ""}\nCategory: ${textField(article, "category") ?? ""}\n\n${textField(article, "content") ?? ""}`
     );
@@ -493,36 +584,44 @@ const searchArticles = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* searchArticles() {
+  Effect.gen(function* runSearchArticles() {
     const query = yield* requireValue(input.query ?? "", "query");
+
     const keywords = query
       .toLowerCase()
       .split(/\s+/u)
       .filter((word) => word.length > 2);
+
     if (keywords.length === 0) {
       return textResult("Query too short.");
     }
+
     const conditions = keywords
       .map(() => "(LOWER(title) LIKE ? OR LOWER(content) LIKE ?)")
       .join(" OR ");
+
     const params = keywords.flatMap((keyword) => [
       `%${keyword}%`,
       `%${keyword}%`,
     ]);
+
     const { results } = yield* queryD1(
       config,
       `SELECT id, title, slug, excerpt, category FROM articles WHERE ${conditions} LIMIT 10`,
       params
     );
+
     if (results.length === 0) {
       return textResult("No articles found.");
     }
+
     const text = results
       .map(
         (row) =>
-          `${textField(row, "title") ?? ""}\n  URL: ${config.helpSiteUrl}/help/${textField(row, "slug") ?? ""}\n  ${textField(row, "excerpt") || "No excerpt"}`
+          `${textField(row, "title") ?? ""}\n  URL: ${config.helpSiteUrl}/help/${textField(row, "slug") ?? ""}\n  ${textOr(textField(row, "excerpt"), "No excerpt")}`
       )
       .join("\n\n");
+
     return textResult(`${results.length} article(s):\n\n${text}`);
   });
 
@@ -530,17 +629,23 @@ const createArticle = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* createArticle() {
+  Effect.gen(function* runCreateArticle() {
     const title = yield* requireValue(input.title ?? "", "title");
+
     const slug = yield* requireValue(input.slug ?? "", "slug");
+
     const content = yield* requireValue(input.content ?? "", "content");
+
     const category = input.category ?? "docs";
+
     const id = `article-${config.nowSeconds()}`;
+
     yield* queryD1(
       config,
       "INSERT INTO articles (id, title, slug, content, excerpt, category) VALUES (?, ?, ?, ?, ?, ?)",
       [id, title, slug, content, input.excerpt ?? "", category]
     );
+
     return textResult(
       `Article created!\n  Title: ${title}\n  URL: ${config.helpSiteUrl}/help/${slug}\n  ID: ${id}`
     );
@@ -550,41 +655,57 @@ const updateArticle = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* updateArticle() {
+  Effect.gen(function* runUpdateArticle() {
     const slug = yield* requireValue(input.slug ?? "", "slug");
+
     const existing = yield* queryD1(
       config,
       "SELECT id FROM articles WHERE slug = ?",
       [slug]
     );
+
     if (existing.results.length === 0) {
       return textResult(`Article with slug '${slug}' not found.`);
     }
+
     const updates: string[] = [];
-    const params: unknown[] = [];
+
+    const params: SupportSqlValue[] = [];
+
     if (input.title !== undefined) {
       updates.push("title = ?");
+
       params.push(input.title);
     }
+
     if (input.content !== undefined) {
       updates.push("content = ?");
+
       params.push(input.content);
     }
+
     if (input.excerpt !== undefined) {
       updates.push("excerpt = ?");
+
       params.push(input.excerpt);
     }
+
     if (updates.length === 0) {
       return textResult("No fields to update.");
     }
+
     const fields = [...updates];
+
     updates.push("updated_at = unixepoch()");
+
     params.push(slug);
+
     yield* queryD1(
       config,
       `UPDATE articles SET ${updates.join(", ")} WHERE slug = ?`,
       params
     );
+
     return textResult(
       `Article '${slug}' updated. Fields changed: ${fields.join(", ")}`
     );
@@ -594,14 +715,17 @@ const deleteArticle = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* deleteArticle() {
+  Effect.gen(function* runDeleteArticle() {
     const slug = yield* requireValue(input.slug ?? "", "slug");
+
     const result = yield* queryD1(
       config,
       "DELETE FROM articles WHERE slug = ?",
       [slug]
     );
+
     const changed = result.meta?.changes ?? 0;
+
     return textResult(
       changed > 0
         ? `Article '${slug}' deleted.`
@@ -613,21 +737,26 @@ const replyToConversation = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* replyToConversation() {
+  Effect.gen(function* runReplyToConversation() {
     const conversationId = yield* requireValue(
       input.conversation_id ?? "",
       "conversation_id"
     );
+
     const message = yield* requireValue(input.message ?? "", "message");
+
     const result = yield* adminPost(
       config,
       `/api/conversations/${conversationId}/message`,
       { content: message }
     );
+
     const error = textField(result, "error");
+
     if (error !== undefined) {
       return textResult(`Error: ${error}`);
     }
+
     return textResult(`Reply sent (msg ID: ${textField(result, "id") ?? ""}).`);
   });
 
@@ -637,19 +766,23 @@ const conversationWrite = (
   action: string,
   successText: string
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* conversationWrite() {
+  Effect.gen(function* runConversationWrite() {
     const conversationId = yield* requireValue(
       conversationIdInput ?? "",
       "conversation_id"
     );
+
     const result = yield* adminPost(
       config,
       `/api/conversations/${conversationId}/${action}`
     );
+
     const error = textField(result, "error");
+
     if (error !== undefined) {
       return textResult(`Error: ${error}`);
     }
+
     return textResult(successText);
   });
 
@@ -756,25 +889,28 @@ export const dispatchSupportTool = (
   input: SupportToolInput,
   config: SupportToolConfig
 ): Effect.Effect<SupportToolOutcome, SupportMcpError> =>
-  Effect.gen(function* dispatchSupportTool() {
+  Effect.gen(function* runDispatchSupportTool() {
     const tool = toolEntries.get(name);
+
     if (tool === undefined) {
       return yield* new SupportToolError({
         detail: `Unknown support MCP tool ${name}`,
         fix: `use one of ${SUPPORT_TOOL_NAMES.join(", ")}.`,
       });
     }
+
     return yield* tool.run(input, config);
   });
 
 export const fetchUnresolvedConversations = (
   options: UnresolvedFetchOptions
 ): Effect.Effect<readonly UnresolvedConversation[], SupportMcpError> =>
-  Effect.gen(function* fetchUnresolvedConversations() {
+  Effect.gen(function* runFetchUnresolvedConversations() {
     const authorization = yield* bearerAuthorization(
       options.adminToken,
       "ADMIN_PASSWORD"
     );
+
     const response = yield* options.fetch(
       `${options.helpSiteUrl}/admin/api/conversations?archived=false`,
       {
@@ -782,10 +918,14 @@ export const fetchUnresolvedConversations = (
         method: "GET",
       }
     );
+
     const payload = yield* response.json();
+
     const rows = (yield* decodeJsonRows(payload).pipe(
       Effect.mapError(decodeFailure)
     )).map(unresolvedRowOf);
+
     const threshold = options.nowSeconds - UNRESOLVED_STALE_SECONDS;
+
     return rows.filter((row) => unresolvedOlderThan(row, threshold));
   });
