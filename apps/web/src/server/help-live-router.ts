@@ -4,7 +4,8 @@ import type {
   AdminInboxRowValue,
 } from "@rat-stack/core/admin-conversation-store";
 import type { AdminClockValue } from "@rat-stack/core/admin-conversations";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
+import type { Layer } from "effect";
 import { renderDocument, renderToString } from "foldkit/experimental/server";
 import type { DocumentAssets } from "foldkit/experimental/server";
 
@@ -28,13 +29,7 @@ import {
   createHelpAdminHandler,
   isHelpAdminApiRoute,
 } from "./help-admin-routes.js";
-import {
-  HELP_CHAT_HISTORY_PREFIX,
-  HELP_CHAT_MESSAGE_PATH,
-  HELP_CHAT_SESSION_PATH,
-  makeHelpChatRoutes,
-} from "./help-chat-routes.js";
-import type { HelpChatServices } from "./help-chat-routes.js";
+import * as HelpChat from "./help-chat-routes.js";
 import {
   answerHelpHandoff,
   helpHandoffWebHandler,
@@ -47,7 +42,7 @@ export interface HelpLiveRouterOptions {
   readonly adminPassword: string;
   readonly articles: readonly ArticleReferenceValue[];
   readonly assets: DocumentAssets;
-  readonly chatServices: Layer.Layer<HelpChatServices>;
+  readonly chatServices: Layer.Layer<HelpChat.HelpChatServices>;
   readonly clock?: AdminClockValue | undefined;
   readonly handoff: HelpHandoffDependencies;
   readonly store: AdminConversationOperations;
@@ -69,11 +64,11 @@ const isOneSegment = (value: string): boolean =>
   value !== "" && !value.includes("/");
 
 const chatHistoryIdOf = (route: string): string | null => {
-  if (!route.startsWith(HELP_CHAT_HISTORY_PREFIX)) {
+  if (!route.startsWith(HelpChat.HELP_CHAT_HISTORY_PREFIX)) {
     return null;
   }
 
-  const id = route.slice(HELP_CHAT_HISTORY_PREFIX.length);
+  const id = route.slice(HelpChat.HELP_CHAT_HISTORY_PREFIX.length);
 
   return isOneSegment(id) ? id : null;
 };
@@ -111,7 +106,7 @@ const conversationOf = (row: AdminInboxRowValue): AdminConversationValue => ({
 export const makeHelpLiveRouter = (
   options: HelpLiveRouterOptions
 ): HelpLiveRouter => {
-  const chatRoutes = makeHelpChatRoutes(options.chatServices);
+  const chatRoutes = HelpChat.makeHelpChatRoutes(options.chatServices);
   const handoff = helpHandoffWebHandler(options.handoff);
 
   const admin = createHelpAdminHandler({
@@ -161,13 +156,13 @@ export const makeHelpLiveRouter = (
     const route = routeOf(pathname);
     const { method } = request;
 
-    if (method === "POST" && route === HELP_CHAT_MESSAGE_PATH) {
+    if (method === "POST" && route === HelpChat.HELP_CHAT_MESSAGE_PATH) {
       const response = yield* chatRoutes.answerMessage(request);
 
       return withCors(request, response);
     }
 
-    if (method === "GET" && route === HELP_CHAT_SESSION_PATH) {
+    if (method === "GET" && route === HelpChat.HELP_CHAT_SESSION_PATH) {
       const response = yield* chatRoutes.answerSession(request);
 
       return withCors(request, response);
