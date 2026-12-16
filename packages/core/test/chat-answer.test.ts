@@ -7,7 +7,9 @@ import { TestClock } from "effect/testing";
 
 import {
   chatAnswerFrames,
+  chunkEvent,
   connectedEvent,
+  doneEvent,
   encodeChatStream,
   encodeChatStreamEvent,
   HISTORY_MESSAGE_LIMIT,
@@ -120,6 +122,101 @@ it.effect("streams the recorded answer to the client in several parts", () =>
       ["bot", "Pro is $16 per user."],
     ]);
   }).pipe(Effect.scoped)
+);
+
+it.effect(
+  "streams the answer for a picture with page context and sends both to the model",
+  () =>
+    Effect.gen(function* runScenario() {
+      const stack = yield* chatMessageStack({
+        ...seeded(),
+        answers: [{ pieces: ["That error ", "means the token expired."] }],
+      });
+
+      const imageData =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+      const frames = yield* collect(
+        stack,
+        input({
+          body: {
+            imageUrl: `data:image/png;base64,${imageData}`,
+            message: "What is this error?",
+            pageTitle: "Boards & Sections",
+            pageUrl: "https://hypertask.ai/help/boards-sections",
+            visitorId: "visitor-1",
+          },
+        })
+      );
+
+      const [request] = yield* stack.modelRequests;
+
+      expect(frames).toEqual([
+        connectedEvent({ conversationId: "conv-1", messageId: "msg-1" }),
+        chunkEvent("That error ", "conv-1"),
+        chunkEvent("means the token expired.", "conv-1"),
+        doneEvent({
+          conversationId: "conv-1",
+          fullContent: "That error means the token expired.",
+          messageId: "msg-1",
+          sources: [CITATION],
+        }),
+      ]);
+      expect(request?.messages.at(-1)).toEqual({
+        content: [
+          { text: "What is this error?", type: "text" },
+          {
+            source: {
+              data: imageData,
+              media_type: "image/png",
+              type: "base64",
+            },
+            type: "image",
+          },
+        ],
+        role: "user",
+      });
+      expect(request?.system.map((block) => block.text)).toContain(
+        "The visitor is reading this page right now:\nTitle: Boards & Sections\nURL: https://hypertask.ai/help/boards-sections\nUse this when it helps the answer. Do not invent other pages."
+      );
+    }).pipe(Effect.scoped)
+);
+
+it.effect(
+  "streams the answer for a picture-only message with the old fallback question",
+  () =>
+    Effect.gen(function* runScenario() {
+      const stack = yield* chatMessageStack({
+        ...seeded(),
+        answers: [{ pieces: ["It is ", "a screenshot."] }],
+      });
+
+      const frames = yield* collect(
+        stack,
+        input({
+          body: {
+            imageUrl: "data:image/png;base64,AAAA",
+            visitorId: "visitor-1",
+          },
+        })
+      );
+
+      const [request] = yield* stack.modelRequests;
+
+      expect(frames.map((frame) => frame.type)).toEqual([
+        "connected",
+        "chunk",
+        "chunk",
+        "done",
+      ]);
+      expect(request?.messages.at(-1)?.content).toEqual([
+        { text: "What is this image?", type: "text" },
+        {
+          source: { data: "AAAA", media_type: "image/png", type: "base64" },
+          type: "image",
+        },
+      ]);
+    }).pipe(Effect.scoped)
 );
 
 it.effect("keeps a multi-byte answer whole across chunk boundaries", () =>

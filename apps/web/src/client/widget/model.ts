@@ -121,11 +121,17 @@ export const askOf = (model: AppModel, message: string): VisitorQuestion => {
     visitorId: model.visitorId,
   };
 
-  return model.pageUrl === ""
-    ? question
-    : {
-        ...question,
-        pageTitle: model.pageTitle,
-        pageUrl: model.pageUrl,
-      };
+  const paged =
+    model.pageUrl === ""
+      ? question
+      : {
+          ...question,
+          pageTitle: model.pageTitle,
+          pageUrl: model.pageUrl,
+        };
+
+  return Option.match(model.attachment, {
+    onNone: () => paged,
+    onSome: (imageUrl) => ({ ...paged, imageUrl }),
+  });
 };

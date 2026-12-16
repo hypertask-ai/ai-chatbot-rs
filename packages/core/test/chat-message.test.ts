@@ -268,6 +268,29 @@ it.effect("stores an attached image as a line under the text", () =>
   }).pipe(Effect.scoped)
 );
 
+it.effect("stores an image-only message as the old image placeholder", () =>
+  Effect.gen(function* runScenario() {
+    const stack = yield* chatMessageStack();
+
+    const response = yield* postChatMessage(stack.handler, {
+      body: {
+        imageUrl: "data:image/png;base64,AAAA",
+        visitorId: "visitor-1",
+      },
+    });
+
+    const plan = planOf(response.answer);
+
+    expect(yield* stack.messages).toEqual([
+      storedMessage({
+        content: "[Image attached]",
+        conversationId: plan.conversationId,
+        id: plan.userMessageId,
+      }),
+    ]);
+  }).pipe(Effect.scoped)
+);
+
 it.effect("answers 404 for a conversation that does not exist", () =>
   Effect.gen(function* runScenario() {
     const stack = yield* chatMessageStack();
