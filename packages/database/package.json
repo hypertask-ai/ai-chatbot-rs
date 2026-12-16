@@ -31,6 +31,16 @@
       "import": "./dist/admin-conversation-vendor.js",
       "default": "./dist/admin-conversation-vendor.js"
     },
+    "./chat-stores": {
+      "types": "./src/chat-stores.ts",
+      "import": "./dist/chat-stores.js",
+      "default": "./dist/chat-stores.js"
+    },
+    "./chat-stores-vendor": {
+      "types": "./src/chat-stores-vendor.ts",
+      "import": "./dist/chat-stores-vendor.js",
+      "default": "./dist/chat-stores-vendor.js"
+    },
     "./help-article-vendor": {
       "types": "./src/help-article-vendor.ts",
       "import": "./dist/help-article-vendor.js",

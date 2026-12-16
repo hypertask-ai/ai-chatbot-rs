@@ -25,6 +25,24 @@ export type { AdminConversationQueries } from "./admin-conversation.js";
 
 export { AdminConversationStoreLayer } from "./admin-conversation-vendor.js";
 
+export {
+  chatConversationLayer,
+  chatMessageLayer,
+  firstAnswerCacheLayer,
+} from "./chat-stores.js";
+
+export type {
+  ChatConversationQueries,
+  ChatMessageQueries,
+  FirstAnswerCacheQueries,
+} from "./chat-stores.js";
+
+export {
+  ChatConversationStoreLayer,
+  ChatMessageStoreLayer,
+  FirstAnswerCacheLayer,
+} from "./chat-stores-vendor.js";
+
 export type {
   DatabaseOperation,
   ListRecentRunsInput,
