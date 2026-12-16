@@ -315,7 +315,7 @@ const silentChatRoom: ChatRoomOperations = {
 };
 
 export const durableChatRoomLayer = <RoomId>(
-  namespace?: CloudflareDurableObjectNamespace<RoomId> | undefined
+  namespace?: CloudflareDurableObjectNamespace<RoomId>
 ): Layer.Layer<ChatRoom> =>
   namespace === undefined
     ? Layer.succeed(ChatRoom, silentChatRoom)
@@ -446,6 +446,8 @@ export const makeLiveHelpRuntimeLayers = <RoomId>(
     recordedArticleContextLayer,
     recordedArticleCitationsLayer,
     helpAnswerCleanupLayer,
-    durableChatRoomLayer(env.CHAT_ROOM)
+    env.CHAT_ROOM === undefined
+      ? durableChatRoomLayer()
+      : durableChatRoomLayer(env.CHAT_ROOM)
   );
 };
