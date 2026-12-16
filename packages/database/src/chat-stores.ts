@@ -23,7 +23,7 @@ import {
   ChatMessageStore,
 } from "@rat-stack/core/chat-message-store";
 import type { ChatMessage } from "@rat-stack/core/chat-message-store";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 
 import { DatabaseError } from "./model.js";
 import type { DatabaseOperation } from "./model.js";
@@ -105,7 +105,7 @@ const tokenUsageOf = (row: ChatMessageRow) => {
     row.input_tokens === null &&
     row.output_tokens === null
   ) {
-    return;
+    return null;
   }
 
   return {
@@ -129,7 +129,7 @@ const messageCandidate = (row: ChatMessageRow) => {
 
   const withModel = row.model === null ? base : { ...base, model: row.model };
 
-  return usage === undefined ? withModel : { ...withModel, usage };
+  return usage === null ? withModel : { ...withModel, usage };
 };
 
 const decodeConversations = (
@@ -164,16 +164,20 @@ const decodeConversation = (
     const [row] = rows;
 
     if (row === undefined) {
-      return;
+      return Option.none<ChatConversation>();
     }
 
     const raw = yield* Schema.decodeUnknownEffect(ChatConversationRowSchema)(
       row
     ).pipe(Effect.mapError(queryFailure(operation)));
 
-    return yield* Schema.decodeUnknownEffect(ChatConversationSchema)(
-      conversationCandidate(raw)
-    ).pipe(Effect.mapError(queryFailure(operation)));
+    const conversation = yield* Schema.decodeUnknownEffect(
+      ChatConversationSchema
+    )(conversationCandidate(raw)).pipe(
+      Effect.mapError(queryFailure(operation))
+    );
+
+    return Option.some(conversation);
   });
 
 const decodeReturningCustomer = (
@@ -184,16 +188,20 @@ const decodeReturningCustomer = (
     const [row] = rows;
 
     if (row === undefined) {
-      return;
+      return Option.none<ReturningCustomer>();
     }
 
     const raw = yield* Schema.decodeUnknownEffect(ReturningCustomerRowSchema)(
       row
     ).pipe(Effect.mapError(queryFailure(operation)));
 
-    return yield* Schema.decodeUnknownEffect(ReturningCustomerSchema)(
-      returningCustomerCandidate(raw)
-    ).pipe(Effect.mapError(queryFailure(operation)));
+    const returning = yield* Schema.decodeUnknownEffect(
+      ReturningCustomerSchema
+    )(returningCustomerCandidate(raw)).pipe(
+      Effect.mapError(queryFailure(operation))
+    );
+
+    return Option.some(returning);
   });
 
 const decodeMessages = (
@@ -226,14 +234,14 @@ const decodeCachedAnswer = (
     const [row] = rows;
 
     if (row === undefined) {
-      return;
+      return Option.none<string>();
     }
 
     const cached = yield* Schema.decodeUnknownEffect(FirstAnswerCacheRowSchema)(
       row
     ).pipe(Effect.mapError(queryFailure(operation)));
 
-    return cached.response;
+    return Option.some(cached.response);
   });
 
 export interface ChatConversationQueries {
@@ -310,10 +318,12 @@ export const chatConversationLayer = <E, R>(
               .findReturningCustomer(query)
               .pipe(Effect.mapError(queryFailure("findReturningCustomer")));
 
-            const found: ReturningCustomer | undefined =
-              yield* decodeReturningCustomer(rows, "findReturningCustomer");
+            const found = yield* decodeReturningCustomer(
+              rows,
+              "findReturningCustomer"
+            );
 
-            return found;
+            return Option.getOrUndefined(found);
           }).pipe(Effect.orDie),
         listRecentForVisitor: (query) =>
           Effect.gen(function* listRecentConversations() {
@@ -332,7 +342,12 @@ export const chatConversationLayer = <E, R>(
               .read(id)
               .pipe(Effect.mapError(queryFailure("readChatConversation")));
 
-            return yield* decodeConversation(rows, "readChatConversation");
+            const found = yield* decodeConversation(
+              rows,
+              "readChatConversation"
+            );
+
+            return Option.getOrUndefined(found);
           }).pipe(Effect.orDie),
         readAsVisitor: (query) =>
           Effect.gen(function* readChatConversationAsVisitor() {
@@ -342,10 +357,12 @@ export const chatConversationLayer = <E, R>(
                 Effect.mapError(queryFailure("readChatConversationAsVisitor"))
               );
 
-            return yield* decodeConversation(
+            const found = yield* decodeConversation(
               rows,
               "readChatConversationAsVisitor"
             );
+
+            return Option.getOrUndefined(found);
           }).pipe(Effect.orDie),
         requestHandoffEmail: (change) =>
           Effect.gen(function* requestChatHandoffEmail() {
@@ -356,14 +373,16 @@ export const chatConversationLayer = <E, R>(
               })
               .pipe(Effect.mapError(queryFailure("requestChatHandoffEmail")));
 
-            const conversation = yield* decodeConversation(
+            const found = yield* decodeConversation(
               rows,
               "requestChatHandoffEmail"
             );
 
-            if (conversation === undefined) {
+            if (Option.isNone(found)) {
               return "not_found" as const;
             }
+
+            const conversation = found.value;
 
             if (
               conversation.status === "handoff_requested" &&
@@ -455,7 +474,7 @@ export const firstAnswerCacheLayer = <E, R>(
             const cacheKey = normalizeQuestion(question);
 
             if (cacheKey === "") {
-              return;
+              return Option.none<string>();
             }
 
             const rows = yield* source
@@ -463,7 +482,7 @@ export const firstAnswerCacheLayer = <E, R>(
               .pipe(Effect.mapError(queryFailure("readFirstAnswerCache")));
 
             return yield* decodeCachedAnswer(rows, "readFirstAnswerCache");
-          }).pipe(Effect.orDie),
+          }).pipe(Effect.map(Option.getOrUndefined), Effect.orDie),
         save: (question, response) =>
           Effect.gen(function* saveFirstAnswer() {
             const cacheKey = normalizeQuestion(question);
