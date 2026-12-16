@@ -28,6 +28,7 @@ const liveSecretNames = [
 
 const uuidPattern =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
+
 const hexResourceIdPattern = /[0-9a-f]{32,}/iu;
 
 it.effect("declares the live help host and shared hypertask zone", () =>
@@ -187,7 +188,7 @@ it.effect("embeds no UUID, hex resource id or secret value", () =>
     expect(serialized).not.toMatch(uuidPattern);
     expect(serialized).not.toMatch(hexResourceIdPattern);
     expect(serialized).not.toMatch(
-      /(api[_-]?key|secret|token|password)\s*[:=]\s*["']?[A-Za-z0-9]/iu
+      /(?:api[_-]?key|secret|token|password)\s*[:=]\s*["']?[A-Za-z0-9]/iu
     );
 
     for (const reference of [
