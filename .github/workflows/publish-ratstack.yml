@@ -41,6 +41,26 @@ jobs:
             exit 1
           fi
           echo "Both Cloudflare deploy secrets are present in the ratstack-publish environment."
+      - name: Report live Help runtime secret availability
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD || vars.ADMIN_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || vars.ANTHROPIC_API_KEY }}
+          CF_ACCESS_AUD: ${{ secrets.CF_ACCESS_AUD || vars.CF_ACCESS_AUD }}
+          EVAL_INGEST_SECRET: ${{ secrets.EVAL_INGEST_SECRET || vars.EVAL_INGEST_SECRET }}
+          HELP_DB_ID: ${{ secrets.HELP_DB_ID || vars.HELP_DB_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || vars.RESEND_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          for name in HELP_DB_ID CF_ACCESS_AUD ANTHROPIC_API_KEY RESEND_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID EVAL_INGEST_SECRET ADMIN_PASSWORD; do
+            value="${!name:-}"
+            if [ -n "$value" ]; then
+              echo "$name: set"
+            else
+              echo "$name: missing"
+            fi
+          done
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
