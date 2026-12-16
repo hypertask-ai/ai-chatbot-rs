@@ -53,7 +53,7 @@ const expectedSecretEntries = [
   { name: "RESEND_API_KEY", value: fixtureEnv.RESEND_API_KEY },
   { name: "TELEGRAM_BOT_TOKEN", value: fixtureEnv.TELEGRAM_BOT_TOKEN },
   { name: "TELEGRAM_CHAT_ID", value: fixtureEnv.TELEGRAM_CHAT_ID },
-];
+] as const;
 
 it.effect("derives every required env key from the live inventory", () =>
   Effect.sync(() => {
