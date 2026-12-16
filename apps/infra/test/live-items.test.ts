@@ -3,13 +3,18 @@ import { Effect } from "effect";
 
 import { liveHelpInventory } from "../src/live-items.js";
 
-const liveDatabaseId = "9bf0408b-4e56-433d-9cfc-e6ea41ae7089";
+const liveDatabaseId = {
+  envName: "HELP_DB_ID",
+  surface: "github-var",
+};
 
 const liveVars = {
   ANTHROPIC_MODEL: "claude-haiku-5-5",
+  CF_ACCESS_AUD: {
+    envName: "CF_ACCESS_AUD",
+    surface: "worker-var",
+  },
   CF_ACCESS_TEAM_DOMAIN: "hypertask.cloudflareaccess.com",
-  CF_ACCESS_AUD:
-    "109c9ce1cf370d36ff342e797f3b0257379f8eaa65942567ae4ca087e877dc92",
 };
 
 const liveSecretNames = [
@@ -20,6 +25,10 @@ const liveSecretNames = [
   "EVAL_INGEST_SECRET",
   "ADMIN_PASSWORD",
 ];
+
+const uuidPattern =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
+const hexResourceIdPattern = /[0-9a-f]{32,}/iu;
 
 it.effect("declares the live help host and shared hypertask zone", () =>
   Effect.sync(() => {
@@ -32,23 +41,21 @@ it.effect("declares the live help host and shared hypertask zone", () =>
   })
 );
 
-it.effect(
-  "adopts and retains the live D1 database with its exact identity",
-  () =>
-    Effect.sync(() => {
-      expect(liveHelpInventory.database).toStrictEqual({
-        action: "adopt",
-        binding: "DB",
-        id: liveDatabaseId,
-        name: "chatbot-db",
-        retain: true,
-      });
-      expect(liveHelpInventory.database.binding).toBe("DB");
-      expect(liveHelpInventory.database.name).toBe("chatbot-db");
-      expect(liveHelpInventory.database.id).toBe(liveDatabaseId);
-      expect(liveHelpInventory.database.action).toBe("adopt");
-      expect(liveHelpInventory.database.retain).toBe(true);
-    })
+it.effect("adopts and retains the live D1 database by its env reference", () =>
+  Effect.sync(() => {
+    expect(liveHelpInventory.database).toStrictEqual({
+      action: "adopt",
+      binding: "DB",
+      id: liveDatabaseId,
+      name: "chatbot-db",
+      retain: true,
+    });
+    expect(liveHelpInventory.database.binding).toBe("DB");
+    expect(liveHelpInventory.database.name).toBe("chatbot-db");
+    expect(liveHelpInventory.database.id).toStrictEqual(liveDatabaseId);
+    expect(liveHelpInventory.database.action).toBe("adopt");
+    expect(liveHelpInventory.database.retain).toBe(true);
+  })
 );
 
 it.effect("declares the live ChatRoom durable object binding", () =>
@@ -128,20 +135,24 @@ it.effect("declares the live AI and version metadata bindings", () =>
   })
 );
 
-it.effect("declares only the three live non-secret vars and their values", () =>
-  Effect.sync(() => {
-    expect(liveHelpInventory.vars).toStrictEqual(liveVars);
-    expect(Object.keys(liveHelpInventory.vars).toSorted()).toStrictEqual([
-      "ANTHROPIC_MODEL",
-      "CF_ACCESS_AUD",
-      "CF_ACCESS_TEAM_DOMAIN",
-    ]);
-    expect(liveHelpInventory.vars.ANTHROPIC_MODEL).toBe("claude-haiku-5-5");
-    expect(liveHelpInventory.vars.CF_ACCESS_TEAM_DOMAIN).toBe(
-      "hypertask.cloudflareaccess.com"
-    );
-    expect(liveHelpInventory.vars.CF_ACCESS_AUD).toBe(liveVars.CF_ACCESS_AUD);
-  })
+it.effect(
+  "declares only the three live non-secret vars by value or reference",
+  () =>
+    Effect.sync(() => {
+      expect(liveHelpInventory.vars).toStrictEqual(liveVars);
+      expect(Object.keys(liveHelpInventory.vars).toSorted()).toStrictEqual([
+        "ANTHROPIC_MODEL",
+        "CF_ACCESS_AUD",
+        "CF_ACCESS_TEAM_DOMAIN",
+      ]);
+      expect(liveHelpInventory.vars.ANTHROPIC_MODEL).toBe("claude-haiku-5-5");
+      expect(liveHelpInventory.vars.CF_ACCESS_TEAM_DOMAIN).toBe(
+        "hypertask.cloudflareaccess.com"
+      );
+      expect(liveHelpInventory.vars.CF_ACCESS_AUD).toStrictEqual(
+        liveVars.CF_ACCESS_AUD
+      );
+    })
 );
 
 it.effect("lists live secret names only and never secret values", () =>
@@ -167,5 +178,26 @@ it.effect("lists live secret names only and never secret values", () =>
       "vars",
       "zone",
     ]);
+  })
+);
+
+it.effect("embeds no UUID, hex resource id or secret value", () =>
+  Effect.sync(() => {
+    const serialized = JSON.stringify(liveHelpInventory);
+    expect(serialized).not.toMatch(uuidPattern);
+    expect(serialized).not.toMatch(hexResourceIdPattern);
+    expect(serialized).not.toMatch(
+      /(api[_-]?key|secret|token|password)\s*[:=]\s*["']?[A-Za-z0-9]/iu
+    );
+
+    for (const reference of [
+      liveHelpInventory.database.id,
+      liveHelpInventory.vars.CF_ACCESS_AUD,
+    ]) {
+      expect(reference.envName).toMatch(/^[A-Z][A-Z0-9_]*$/u);
+      expect(reference.surface).toMatch(/^(?:github|worker)-var$/u);
+      expect(reference.envName).not.toMatch(uuidPattern);
+      expect(reference.envName).not.toMatch(hexResourceIdPattern);
+    }
   })
 );
