@@ -73,6 +73,8 @@ const submit = (model: AppModel, text: string): UpdateReturn => {
     return { model };
   }
 
+  const question = askOf(model, message);
+
   return {
     commands: [ScrollToLatest()],
     model: {
@@ -84,7 +86,7 @@ const submit = (model: AppModel, text: string): UpdateReturn => {
         ...model.messages,
         { content: message, imageUrl: model.attachment, role: "user" },
       ],
-      pendingQuestion: Option.some(askOf(model, message)),
+      pendingQuestion: Option.some(question),
       suggestionsHidden: true,
     },
   };
