@@ -1,23 +1,32 @@
-export const AI_ALLOWANCE_REPLACEMENTS: ReadonlyArray<
-  readonly [string, string]
-> = [
-  [
-    "## Included AI allowance\n\nIncluded AI is shared across your team and resets each calendar month (UTC).\n\n| Team plan | Monthly included AI | Daily limit |\n|-----------|---------------------|-------------|\n| **Paid** | $5 per paid seat | No separate daily limit |\n| **Free** | $1 per team | $0.25 per team |\n| **BYOK** | $2.50 per member for calls using Hypertask's key | No separate daily limit |\n\nFree teams must stay within both limits; the daily limit resets at midnight UTC. Paid allowances use your team's highest paid seat count for the month. BYOK allowances use the highest member count for the month, counting the owner and accepted members once each.\n\nBackground AI, including smart labels and summaries, counts toward the same allowance as interactive AI when it uses Hypertask's key. It does not have a separate extra budget.\n\nCalls using [your own provider key](/features/byok/) do not use the included allowance. For BYOK teams, any AI that runs on Hypertask's key counts toward the BYOK allowance above.\n\nWhen the included allowance is reached, further calls on Hypertask's key are refused. Your own-key calls can continue. Free teams can try again after the relevant daily or monthly reset, upgrade, or add their own key.\n\nDemo chat requires an active demo guest session. If prompted, start the demo again to keep chatting.\n\n",
-    "## Included AI allowance\n\nFree gets a small starter AI allowance on fast budget models. Pro includes more AI on managed models with no keys needed. BYOK uses your own model keys. Owners and board admins see percent used in **Settings > AI Usage**.\n\nBackground AI, including smart labels and summaries, counts toward the same allowance as interactive AI when it uses Hypertask's key.\n\nCalls using [your own provider key](/features/byok/) do not use the included allowance.\n\nWhen the included allowance is reached, further calls on Hypertask's key are refused. Your own-key calls can continue.\n\nDemo chat requires an active demo guest session. If prompted, start the demo again to keep chatting.\n\n",
-  ],
-  [
-    "paid teams get $5 per paid seat per month, Free teams get $1 per month with a $0.25 daily limit, and BYOK teams get $2.50 per member per month for calls on Hypertask's key.",
-    "Free gets a small starter AI allowance on fast budget models, Pro includes more AI on managed models with no keys needed, and BYOK uses your own model keys. Owners and board admins see percent used in Settings > AI Usage.",
-  ],
-  ["| **Paid** | $5 per paid seat | No separate daily limit |\n", ""],
-  ["| **Free** | $1 per team | $0.25 per team |\n", ""],
-  [
-    "| **BYOK** | $2.50 per member for calls using Hypertask's key | No separate daily limit |\n",
-    "",
-  ],
-];
+interface CategoryLookup {
+  readonly [name: string]: string;
+}
 
-export const LEGACY_CATEGORY_NAMES: Readonly<Record<string, string>> = {
+interface DocsMarkdownContent {
+  readonly content: string;
+  readonly description: string;
+  readonly title: string;
+}
+
+export const AI_ALLOWANCE_REPLACEMENTS: readonly (readonly [string, string])[] =
+  [
+    [
+      "## Included AI allowance\n\nIncluded AI is shared across your team and resets each calendar month (UTC).\n\n| Team plan | Monthly included AI | Daily limit |\n|-----------|---------------------|-------------|\n| **Paid** | $5 per paid seat | No separate daily limit |\n| **Free** | $1 per team | $0.25 per team |\n| **BYOK** | $2.50 per member for calls using Hypertask's key | No separate daily limit |\n\nFree teams must stay within both limits; the daily limit resets at midnight UTC. Paid allowances use your team's highest paid seat count for the month. BYOK allowances use the highest member count for the month, counting the owner and accepted members once each.\n\nBackground AI, including smart labels and summaries, counts toward the same allowance as interactive AI when it uses Hypertask's key. It does not have a separate extra budget.\n\nCalls using [your own provider key](/features/byok/) do not use the included allowance. For BYOK teams, any AI that runs on Hypertask's key counts toward the BYOK allowance above.\n\nWhen the included allowance is reached, further calls on Hypertask's key are refused. Your own-key calls can continue. Free teams can try again after the relevant daily or monthly reset, upgrade, or add their own key.\n\nDemo chat requires an active demo guest session. If prompted, start the demo again to keep chatting.\n\n",
+      "## Included AI allowance\n\nFree gets a small starter AI allowance on fast budget models. Pro includes more AI on managed models with no keys needed. BYOK uses your own model keys. Owners and board admins see percent used in **Settings > AI Usage**.\n\nBackground AI, including smart labels and summaries, counts toward the same allowance as interactive AI when it uses Hypertask's key.\n\nCalls using [your own provider key](/features/byok/) do not use the included allowance.\n\nWhen the included allowance is reached, further calls on Hypertask's key are refused. Your own-key calls can continue.\n\nDemo chat requires an active demo guest session. If prompted, start the demo again to keep chatting.\n\n",
+    ],
+    [
+      "paid teams get $5 per paid seat per month, Free teams get $1 per month with a $0.25 daily limit, and BYOK teams get $2.50 per member per month for calls on Hypertask's key.",
+      "Free gets a small starter AI allowance on fast budget models, Pro includes more AI on managed models with no keys needed, and BYOK uses your own model keys. Owners and board admins see percent used in Settings > AI Usage.",
+    ],
+    ["| **Paid** | $5 per paid seat | No separate daily limit |\n", ""],
+    ["| **Free** | $1 per team | $0.25 per team |\n", ""],
+    [
+      "| **BYOK** | $2.50 per member for calls using Hypertask's key | No separate daily limit |\n",
+      "",
+    ],
+  ];
+
+export const LEGACY_CATEGORY_NAMES: CategoryLookup = {
   General: "General",
   "cat-12128993": "Getting Started",
   "cat-12129602": "Boards & tickets",
@@ -41,7 +50,7 @@ export const HELP_CATEGORY_ORDER = [
   "General",
 ];
 
-const CATEGORY_ICONS: Readonly<Record<string, string>> = {
+const CATEGORY_ICONS: CategoryLookup = {
   "AI & Productivity": "&#x2728;",
   Agents: "&#x1F4BB;",
   "Boards & Navigation": "&#x1F4CB;",
@@ -55,7 +64,7 @@ const CATEGORY_ICONS: Readonly<Record<string, string>> = {
   "Settings & Preferences": "&#x1F527;",
 };
 
-const FOLDER_CATEGORY: Readonly<Record<string, string>> = {
+const FOLDER_CATEGORY: CategoryLookup = {
   api: "Agents",
   changelog: "Changelog",
   cli: "Agents",
@@ -63,7 +72,7 @@ const FOLDER_CATEGORY: Readonly<Record<string, string>> = {
   mcp: "Agents",
 };
 
-const FEATURE_CATEGORY: Readonly<Record<string, string>> = {
+const FEATURE_CATEGORY: CategoryLookup = {
   "agent-chat": "Agents",
   agents: "Agents",
   "agents-dashboard": "Agents",
@@ -113,7 +122,7 @@ export const DOCS_ORIGIN = "https://docs.hypertask.ai";
 
 export const MAX_STATEMENT_BYTES = 100_000;
 
-const MOJIBAKE: ReadonlyArray<readonly [string, string]> = [
+const MOJIBAKE: readonly (readonly [string, string])[] = [
   ["â\\x80\\x94", "—"],
   ["â\\x80\\x99", "’"],
   ["â\\x80\\x98", "‘"],
@@ -123,9 +132,9 @@ const MOJIBAKE: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const JSX_ATTR =
-  /^([A-Za-z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|\{([^}]*)\}))?/u;
+  /^(?<attrName>[A-Za-z_:][\w:.-]*)(?:\s*=\s*(?:"(?<doubleQuoted>[^"]*)"|'(?<singleQuoted>[^']*)'|\{(?<braced>[^}]*)\}))?/u;
 
-const JSX_SPACE = [" ", "\n", "\t", "\r"];
+const JSX_SPACE = new Set([" ", "\n", "\t", "\r"]);
 
 export interface DocsArticle {
   readonly category: string;
@@ -182,10 +191,7 @@ const characterAt = (value: string, index: number): string =>
 const skipJsxSpace = (source: string, start: number): number => {
   let index = start;
 
-  while (
-    index < source.length &&
-    JSX_SPACE.includes(characterAt(source, index))
-  ) {
+  while (index < source.length && JSX_SPACE.has(characterAt(source, index))) {
     index += 1;
   }
 
@@ -247,13 +253,15 @@ const readJsxChildren = (
 };
 
 const readJsx = (source: string, start: number): JsxElement | null => {
-  const nameMatch = /^<([A-Z][A-Za-z0-9]*)\b/u.exec(source.slice(start));
+  const nameMatch = /^<(?<tagName>[A-Z][A-Za-z0-9]*)\b/u.exec(
+    source.slice(start)
+  );
 
   if (nameMatch === null) {
     return null;
   }
 
-  const name = nameMatch[1] ?? "";
+  const name = nameMatch.groups?.tagName ?? "";
   let index = start + nameMatch[0].length;
   const attrs: Record<string, string> = {};
 
@@ -283,50 +291,62 @@ const readJsx = (source: string, start: number): JsxElement | null => {
       return null;
     }
 
-    const attrName = attr[1];
+    const attrName = attr.groups?.attrName;
+    const rawAttr = attr[0];
 
-    if (attrName !== undefined && attr[0].includes("=")) {
-      attrs[attrName] = attr[2] ?? attr[3] ?? attr[4] ?? "";
+    if (attrName !== undefined && rawAttr.includes("=")) {
+      attrs[attrName] =
+        attr.groups?.doubleQuoted ??
+        attr.groups?.singleQuoted ??
+        attr.groups?.braced ??
+        "";
     }
 
-    index += attr[0].length;
+    index += rawAttr.length;
   }
 
   return null;
 };
 
-const componentMarkdown = (element: JsxElement): string => {
-  const children = replaceComponents(element.children);
-  const title = element.attrs["title"] ?? "";
-  const href = element.attrs["href"] ?? "";
-  const description = element.attrs["description"] ?? "";
-  const labelText = element.attrs["label"] ?? "";
-
-  if (element.name === "Aside" && isInternalText(`${title}\n${children}`)) {
-    return "\n";
-  }
-
-  if (
-    element.name === "LinkCard" ||
-    (element.name === "Card" && (href !== "" || title !== ""))
-  ) {
-    const displayTitle = title === "" ? "Link" : title;
-    const link =
-      href === "" ? `**${displayTitle}**` : `[${displayTitle}](${href})`;
-
-    return `\n\n${link}\n\n${description}\n\n${children}\n`;
-  }
-
-  if (element.name === "TabItem") {
-    const label = labelText === "" ? "" : `### ${labelText}\n\n`;
-
-    return `\n\n${label}${children}\n`;
-  }
-
-  return `\n${children}\n`;
-};
+const isInternalText = (text: string): boolean =>
+  /shipping gate/iu.test(text) ||
+  /\bhtpr-\d+/iu.test(text) ||
+  /flag:[a-z0-9_]+/iu.test(text) ||
+  /behind a feature flag/iu.test(text);
 
 const replaceComponents = (source: string): string => {
+  const componentMarkdown = (element: JsxElement): string => {
+    const children = replaceComponents(element.children);
+    const title = element.attrs.title ?? "";
+    const href = element.attrs.href ?? "";
+    const description = element.attrs.description ?? "";
+    const labelText = element.attrs.label ?? "";
+
+    if (element.name === "Aside" && isInternalText(`${title}\n${children}`)) {
+      return "\n";
+    }
+
+    if (
+      element.name === "LinkCard" ||
+      (element.name === "Card" && (href !== "" || title !== ""))
+    ) {
+      const displayTitle = title === "" ? "Link" : title;
+
+      const link =
+        href === "" ? `**${displayTitle}**` : `[${displayTitle}](${href})`;
+
+      return `\n\n${link}\n\n${description}\n\n${children}\n`;
+    }
+
+    if (element.name === "TabItem") {
+      const label = labelText === "" ? "" : `### ${labelText}\n\n`;
+
+      return `\n\n${label}${children}\n`;
+    }
+
+    return `\n${children}\n`;
+  };
+
   let out = "";
 
   for (let index = 0; index < source.length; index += 1) {
@@ -388,8 +408,9 @@ export const splitFrontmatter = (source: string): Frontmatter => {
 
   while (parsing) {
     body = body.replace(/^\s+/u, "");
+
     const match = body.startsWith("---")
-      ? /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(body)
+      ? /^---\r?\n(?<block>[\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(body)
       : null;
 
     if (match === null) {
@@ -398,10 +419,10 @@ export const splitFrontmatter = (source: string): Frontmatter => {
     }
 
     saw = true;
-    const block = match[1] ?? "";
+    const block = match.groups?.block ?? "";
 
-    title = title || yamlField(block, "title");
-    description = description || yamlField(block, "description");
+    title ||= yamlField(block, "title");
+    description ||= yamlField(block, "description");
 
     if (/^draft:\s*true\s*$/mu.test(block)) {
       draft = true;
@@ -438,7 +459,7 @@ const mapProse = (
 
   while (index < lines.length) {
     const line = lines[index] ?? "";
-    const open = /^([ \t]*)```/u.exec(line);
+    const open = /^(?<indent>[ \t]*)```/u.exec(line);
 
     if (open === null) {
       out.push(line);
@@ -446,7 +467,7 @@ const mapProse = (
       continue;
     }
 
-    const indent = open[1] ?? "";
+    const indent = open.groups?.indent ?? "";
     const close = new RegExp(`^${indent}\`\`\`[ \\t]*$`, "u");
     const block = [line];
     index += 1;
@@ -467,12 +488,6 @@ const mapProse = (
 
   return restoreFences(transform(out.join("\n")), fences);
 };
-
-const isInternalText = (text: string): boolean =>
-  /shipping gate/iu.test(text) ||
-  /\bhtpr-\d+/iu.test(text) ||
-  /flag:[a-z0-9_]+/iu.test(text) ||
-  /behind a feature flag/iu.test(text);
 
 const isInternalLine = (line: string): boolean => {
   const text = line.trim();
@@ -504,13 +519,14 @@ const isInternalLine = (line: string): boolean => {
 };
 
 const stripInternalNotes = (text: string): string => {
-  const withoutTickets = text.replace(/\s*\(\[HTPR-\d+\]\([^)]+\)\)/gu, "");
-  const withoutAsides = withoutTickets.replace(
+  const withoutTickets = text.replaceAll(/\s*\(\[HTPR-\d+\]\([^)]+\)\)/gu, "");
+
+  const withoutAsides = withoutTickets.replaceAll(
     /<aside\b[^>]*>[\s\S]*?<\/aside>/giu,
     (block) =>
       isInternalText(block)
         ? "\n"
-        : `\n${block.replace(/<\/?aside\b[^>]*>/giu, "\n")}\n`
+        : `\n${block.replaceAll(/<\/?aside\b[^>]*>/giu, "\n")}\n`
   );
 
   return withoutAsides
@@ -521,22 +537,24 @@ const stripInternalNotes = (text: string): string => {
 
 const repairEscapedNewlines = (prose: string): string =>
   prose
-    .replace(/\\\\n\\\\n/gu, "\n\n")
-    .replace(/\\n\\n/gu, "\n\n")
-    .replace(/\.\*\*\n\n\*\*/gu, ".\n\n**");
+    .replaceAll(/\\\\n\\\\n/gu, "\n\n")
+    .replaceAll(/\\n\\n/gu, "\n\n")
+    .replaceAll(/\.\*\*\n\n\*\*/gu, ".\n\n**");
 
 const htmlListsToMarkdown = (text: string): string =>
-  text.replace(
-    /<(ol|ul)\b[^>]*>([\s\S]*?)<\/\1>/giu,
+  text.replaceAll(
+    /<(?<listTag>ol|ul)\b[^>]*>(?<inner>[\s\S]*?)<\/\k<listTag>>/giu,
     (_match, tag: string, inner: string) => {
       const ordered = tag.toLowerCase() === "ol";
       const items: string[] = [];
       let number = 1;
 
-      for (const found of inner.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/giu)) {
-        const item = (found[1] ?? "")
-          .replace(/<\/?div\b[^>]*>/giu, " ")
-          .replace(/\s+/gu, " ")
+      for (const found of inner.matchAll(
+        /<li\b[^>]*>(?<item>[\s\S]*?)<\/li>/giu
+      )) {
+        const item = (found.groups?.item ?? "")
+          .replaceAll(/<\/?div\b[^>]*>/giu, " ")
+          .replaceAll(/\s+/gu, " ")
           .trim();
 
         if (item === "") {
@@ -552,27 +570,36 @@ const htmlListsToMarkdown = (text: string): string =>
   );
 
 const flattenHtml = (prose: string): string => {
-  const withoutInternalAsides = prose.replace(
+  const withoutInternalAsides = prose.replaceAll(
     /<div\b[^>]*class="asideInfo"[^>]*>[\s\S]*?<\/div>/giu,
     (block) =>
       /preview for owners|owner \+ qa|owners and qa/iu.test(block)
         ? "\n"
         : block
   );
+
   const withLists = htmlListsToMarkdown(withoutInternalAsides);
 
   return withLists
-    .replace(/<p\b[^>]*>([\s\S]*?)<\/p>/giu, "\n\n$1\n\n")
-    .replace(/<\/?div\b[^>]*>/giu, "\n")
+    .replaceAll(/<p\b[^>]*>(?<body>[\s\S]*?)<\/p>/giu, "\n\n$<body>\n\n")
+    .replaceAll(/<\/?div\b[^>]*>/giu, "\n")
     .split("\n")
     .filter((line) => !/^\s*(?:[-*]|\d+\.)\s*$/u.test(line))
     .join("\n");
 };
 
 const cleanProse = (prose: string): string => {
-  const withoutImports = prose.replace(/^\s*import\s+.*$/gmu, "");
-  const withoutComments = withoutImports.replace(/\{\/\*[\s\S]*?\*\/\}/gu, "");
-  const withoutExports = withoutComments.replace(
+  const withoutImports = prose
+    .split("\n")
+    .map((line) => (/^[ \t]*import[ \t]/u.test(line) ? "" : line))
+    .join("\n");
+
+  const withoutComments = withoutImports.replaceAll(
+    /\{\/\*[\s\S]*?\*\/\}/gu,
+    ""
+  );
+
+  const withoutExports = withoutComments.replaceAll(
     /^\s*export const [A-Z][A-Za-z0-9]*\s*=\s*\([\s\S]*?^\);\s*$/gmu,
     ""
   );
@@ -664,7 +691,7 @@ export const docsCategory = (relativePath: string, title: string): string => {
   const blob = `${title} ${leaf}`.toLowerCase();
 
   if (
-    /\b(agents?|mcp|cli|webhooks?|claude|codex|cursor|chatgpt)\b/u.test(blob)
+    /\b(?:agents?|mcp|cli|webhooks?|claude|codex|cursor|chatgpt)\b/u.test(blob)
   ) {
     return "Agents";
   }
@@ -704,8 +731,8 @@ export const resolveDocsHref = (href: string, fromPath: string): string => {
   }
 
   const hashAt = raw.indexOf("#");
-  const hash = hashAt >= 0 ? raw.slice(hashAt) : "";
-  let path = hashAt >= 0 ? raw.slice(0, hashAt) : raw;
+  const hash = hashAt !== -1 ? raw.slice(hashAt) : "";
+  let path = hashAt !== -1 ? raw.slice(0, hashAt) : raw;
 
   if (!path.startsWith("/")) {
     const dir = normalizeDocPath(fromPath).replace(/[^/]*$/u, "");
@@ -713,7 +740,13 @@ export const resolveDocsHref = (href: string, fromPath: string): string => {
   }
 
   if (path.length > 1) {
-    path = path.replace(/\/+$/u, "");
+    let end = path.length;
+
+    while (end > 1 && characterAt(path, end - 1) === "/") {
+      end -= 1;
+    }
+
+    path = path.slice(0, end);
   }
 
   if (path === "/" || path === "") {
@@ -738,17 +771,17 @@ export const stripAiAllowanceDollars = (text: string): string => {
 const resolveLinks = (text: string, fromPath: string): string =>
   mapProse(text, (prose) =>
     prose
-      .replace(
-        /\]\(([^)\s]+)\)/gu,
+      .replaceAll(
+        /\]\((?<href>[^)\s]+)\)/gu,
         (_match, href: string) => `](${resolveDocsHref(href, fromPath)})`
       )
-      .replace(
-        /(<a\b[^>]*\bhref\s*=\s*")([^"]+)(")/giu,
+      .replaceAll(
+        /(?<open><a\b[^>]*\bhref\s*=\s*")(?<href>[^"]+)(?<close>")/giu,
         (_match, open: string, href: string, close: string) =>
           `${open}${resolveDocsHref(href, fromPath)}${close}`
       )
-      .replace(
-        /(<a\b[^>]*\bhref\s*=\s*')([^']+)(')/giu,
+      .replaceAll(
+        /(?<open><a\b[^>]*\bhref\s*=\s*')(?<href>[^']+)(?<close>')/giu,
         (_match, open: string, href: string, close: string) =>
           `${open}${resolveDocsHref(href, fromPath)}${close}`
       )
@@ -756,10 +789,10 @@ const resolveLinks = (text: string, fromPath: string): string =>
 
 export const docsExcerpt = (description: string, content: string): string => {
   const trimmed = description.trim();
+
   const seed =
-    trimmed !== ""
-      ? trimmed
-      : (content
+    trimmed === ""
+      ? (content
           .split("\n")
           .map((line) => line.trim())
           .find(
@@ -769,11 +802,13 @@ export const docsExcerpt = (description: string, content: string): string => {
               !line.startsWith("```") &&
               !line.startsWith("|") &&
               !line.startsWith("import")
-          ) ?? "");
+          ) ?? "")
+      : trimmed;
+
   const plain = seed
-    .replace(/\[([^\]]+)\]\([^)]+\)/gu, "$1")
-    .replace(/[*_`>#]/gu, "")
-    .replace(/\s+/gu, " ")
+    .replaceAll(/\[(?<label>[^\]\n]+)\]\((?<href>[^)\n]+)\)/gu, "$<label>")
+    .replaceAll(/[*_`>#]/gu, "")
+    .replaceAll(/\s+/gu, " ")
     .trim();
 
   if (plain.length <= 220) {
@@ -786,11 +821,7 @@ export const docsExcerpt = (description: string, content: string): string => {
 export const docsMarkdown = (
   relativePath: string,
   source: string
-): {
-  readonly content: string;
-  readonly description: string;
-  readonly title: string;
-} => {
+): DocsMarkdownContent => {
   const parsed = splitFrontmatter(source);
 
   if (parsed.title === "") {
@@ -803,8 +834,8 @@ export const docsMarkdown = (
   text = mapProse(text, stripInternalNotes);
   text = resolveLinks(text, relativePath);
   text = text
-    .replace(/[ \t]+$/gmu, "")
-    .replace(/\n{3,}/gu, "\n\n")
+    .replaceAll(/[ \t]+$/gmu, "")
+    .replaceAll(/\n{3,}/gu, "\n\n")
     .trim();
 
   const content = stripAiAllowanceDollars(text) || parsed.title;
@@ -849,7 +880,7 @@ export const articleFromSource = (
 };
 
 export const sqlString = (value: string): string =>
-  `'${String(value).replaceAll("'", "''")}'`;
+  `'${value.replaceAll("'", "''")}'`;
 
 const utf8ByteLength = (value: string): number =>
   new TextEncoder().encode(value).length;
@@ -869,19 +900,25 @@ ON CONFLICT(id) DO UPDATE SET
 const appendSql = (id: string, chunk: string): string =>
   `UPDATE articles SET content = content || ${sqlString(chunk)} WHERE id = ${sqlString(id)};`;
 
+const buildArticleStatement = (
+  article: DocsArticle,
+  content: string,
+  offset: number,
+  first: boolean,
+  length: number
+): string => {
+  const chunk = content.slice(offset, offset + length);
+
+  return first ? insertSql(article, chunk) : appendSql(article.id, chunk);
+};
+
 export const articleStatements = (article: DocsArticle): readonly string[] => {
-  const content = article.content;
+  const { content } = article;
   const statements: string[] = [];
   let offset = 0;
   let first = true;
 
   while (first || offset < content.length) {
-    const build = (length: number): string => {
-      const chunk = content.slice(offset, offset + length);
-
-      return first ? insertSql(article, chunk) : appendSql(article.id, chunk);
-    };
-
     let lo = 0;
     let hi = content.length - offset;
     let best = 0;
@@ -889,7 +926,11 @@ export const articleStatements = (article: DocsArticle): readonly string[] => {
     while (lo <= hi) {
       const mid = Math.floor((lo + hi) / 2);
 
-      if (utf8ByteLength(build(mid)) <= MAX_STATEMENT_BYTES) {
+      if (
+        utf8ByteLength(
+          buildArticleStatement(article, content, offset, first, mid)
+        ) <= MAX_STATEMENT_BYTES
+      ) {
         best = mid;
         lo = mid + 1;
       } else {
@@ -903,7 +944,9 @@ export const articleStatements = (article: DocsArticle): readonly string[] => {
       );
     }
 
-    statements.push(build(best));
+    statements.push(
+      buildArticleStatement(article, content, offset, first, best)
+    );
     offset += best;
     first = false;
 
@@ -955,16 +998,22 @@ export const planDocsSync = (
   const existingById = new Map<string, ExistingArticleRow>(
     existing.map((row): [string, ExistingArticleRow] => [row.id, row])
   );
+
   const assigned = new Set(existingById.keys());
+
   const nextArticles = articles.map((article) => ({
     ...article,
     id: assignId(article, existingById, assigned),
   }));
+
   const articleIds = new Set(nextArticles.map((article) => article.id));
+
   const inserted = nextArticles.filter(
     (article) => !existingById.has(article.id)
   ).length;
+
   const updated = nextArticles.length - inserted;
+
   const orphanIds = prune
     ? [...existingById.entries()].flatMap(([id, row]) =>
         isDocsOwnedRow(row) && !articleIds.has(id) ? [id] : []

@@ -1,7 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- This Node CLI reads the docs checkout from disk and writes its articles to D1.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { Schema } from "effect";
 
@@ -18,6 +17,10 @@ import type {
   DocsArticle,
   ExistingArticleRow,
 } from "../packages/core/src/help-docs-sync.ts";
+
+interface RequestHeaders {
+  [header: string]: string;
+}
 
 const MARKDOWN = new Set([".md", ".mdx", ".markdown"]);
 
@@ -109,7 +112,7 @@ const requestD1 = async (
   token: string,
   input: RequestInput
 ): Promise<string> => {
-  const headers: Record<string, string> = {
+  const headers: RequestHeaders = {
     Authorization: `Bearer ${token}`,
   };
 
@@ -148,11 +151,13 @@ const resolveDatabaseId = async (
   }
 
   const name = process.env.CLOUDFLARE_D1_DATABASE ?? "chatbot-db";
+
   const text = await requestD1(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database`,
     token,
     { method: "GET" }
   );
+
   const envelope = decodeD1DatabaseList(text);
 
   if (!envelope.success) {
@@ -188,6 +193,7 @@ const readExistingArticles = async (
       method: "POST",
     }
   );
+
   const envelope = decodeD1ReadEnvelope(text);
 
   if (!envelope.success) {
@@ -220,6 +226,7 @@ const executeSql = async (
     token,
     { body: JSON.stringify({ sql }), method: "POST" }
   );
+
   const envelope = decodeD1Envelope(text);
 
   if (!envelope.success) {
@@ -260,7 +267,9 @@ const upsertArticle = async (
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    throw new Error(`Failed to upsert article ${article.slug}: ${message}`);
+    throw new Error(`Failed to upsert article ${article.slug}: ${message}`, {
+      cause: error,
+    });
   }
 };
 
@@ -271,6 +280,7 @@ const walkMarkdown = (directory: string): readonly string[] => {
   const entries = readdirSync(directory, { withFileTypes: true }).toSorted(
     (left, right) => left.name.localeCompare(right.name)
   );
+
   const files: string[] = [];
 
   for (const entry of entries) {
@@ -308,7 +318,7 @@ const loadDocsTree = (docsDir: string): DocsTree => {
     let draft = false;
 
     try {
-      draft = splitFrontmatter(source).draft;
+      ({ draft } = splitFrontmatter(source));
     } catch {
       throw new Error(`Missing frontmatter in ${relativePath}`);
     }
@@ -352,7 +362,7 @@ const parseArgs = (argv: readonly string[]): SyncArgs => {
   }
 
   const resolvedDir =
-    docsDir !== "" ? docsDir : (process.env.HYPERTASK_DOCS_DIR ?? "");
+    docsDir === "" ? (process.env.HYPERTASK_DOCS_DIR ?? "") : docsDir;
 
   if (resolvedDir === "") {
     throw new Error(
@@ -405,11 +415,15 @@ const main = async (): Promise<void> => {
   const skipD1 =
     args.dryRun &&
     (process.env.SYNC_DOCS_SKIP_D1 === "1" || token === "" || accountId === "");
+
   const databaseId = skipD1 ? "" : await resolveDatabaseId(accountId, token);
+
   const existing = skipD1
     ? []
     : await readExistingArticles(accountId, databaseId, token);
+
   const plan = planDocsSync(tree.articles, existing, args.prune);
+
   const lines = [
     `Docs pages in repo: ${String(tree.pages)}`,
     `Excluded: ${String(tree.excluded.length)}`,
@@ -460,17 +474,18 @@ const main = async (): Promise<void> => {
   process.stdout.write(`${finished.join("\n")}\n`);
 };
 
-const entryPoint = process.argv[1];
+const [, entryPoint] = process.argv;
 
 const isMain =
-  entryPoint !== undefined &&
-  fileURLToPath(import.meta.url) === path.resolve(entryPoint);
+  entryPoint !== undefined && import.meta.filename === path.resolve(entryPoint);
 
 if (isMain) {
-  main().catch((error) => {
+  try {
+    await main();
+  } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
     process.stderr.write(`${message}\n`);
     process.exit(1);
-  });
+  }
 }

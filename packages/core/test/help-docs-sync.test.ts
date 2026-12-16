@@ -46,6 +46,7 @@ describe("docs frontmatter", () => {
       "",
       "body line",
     ].join("\n");
+
     const parsed = splitFrontmatter(source);
 
     expect(parsed.title).toBe("Tasks");
@@ -67,6 +68,7 @@ describe("docs frontmatter", () => {
       "",
       "# Tasks",
     ].join("\n");
+
     const parsed = splitFrontmatter(source);
 
     expect(parsed.title).toBe("Tasks");
@@ -212,6 +214,7 @@ describe("docs article conversion", () => {
       "",
       "This SDK is behind the feature flag <code>htpr-6115-agent-sdk</code>.",
     ].join("\n");
+
     const article = articleFromSource("mcp/overview.mdx", source);
 
     expect(article).not.toBeNull();
@@ -263,6 +266,7 @@ describe("docs article conversion", () => {
       "",
       "**Behavior before this fix:** invites leaked.**\\n\\n**After this fix:** invites stay on the board.",
     ].join("\n");
+
     const article = articleFromSource(
       "getting-started/introduction.mdx",
       source
@@ -294,8 +298,7 @@ describe("docs article conversion", () => {
 
 describe("AI allowance stripping", () => {
   it("replaces the dollar allowance block and the changelog sentence", () => {
-    const allowance = AI_ALLOWANCE_REPLACEMENTS[0];
-    const changelog = AI_ALLOWANCE_REPLACEMENTS[1];
+    const [allowance, changelog] = AI_ALLOWANCE_REPLACEMENTS;
 
     if (allowance === undefined || changelog === undefined) {
       throw new Error("Missing allowance replacements");
@@ -322,7 +325,7 @@ describe("AI allowance stripping", () => {
   });
 
   it("strips the stale block while converting an article", () => {
-    const allowance = AI_ALLOWANCE_REPLACEMENTS[0];
+    const [allowance] = AI_ALLOWANCE_REPLACEMENTS;
 
     if (allowance === undefined) {
       throw new Error("Missing allowance replacement");
@@ -337,6 +340,7 @@ describe("AI allowance stripping", () => {
       "## When AI is not available",
       "After",
     ].join("\n");
+
     const article = articleFromSource("features/ai-features.mdx", source);
 
     expect(article).not.toBeNull();
@@ -380,6 +384,7 @@ describe("prune diffing", () => {
       articleOf("docs-mcp-overview"),
       articleOf("docs-new-page"),
     ];
+
     const plan = planDocsSync(articles, existing, true);
 
     expect(plan.inserted).toBe(1);
@@ -411,6 +416,7 @@ describe("prune diffing", () => {
         url: "https://docs.hypertask.ai/features/boards/",
       },
     ];
+
     const plan = planDocsSync([articleOf("docs-features-boards")], rows, true);
 
     expect(plan.articles[0]?.id).toBe("docs-features-boards-docs-2");
@@ -436,6 +442,7 @@ describe("article SQL statements", () => {
 
   it("splits a long article into statements under the D1 limit", () => {
     const content = `## Reference\n\n${"hypertask_user_context ".repeat(8000)}`;
+
     const article: DocsArticle = {
       category: "Agents",
       content,
@@ -445,6 +452,7 @@ describe("article SQL statements", () => {
       title: "MCP Tools Reference",
       url: "https://docs.hypertask.ai/api/tools-reference/",
     };
+
     const statements = articleStatements(article);
 
     expect(statements.length).toBeGreaterThan(1);
