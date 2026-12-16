@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off -- Cloudflare Access JWKS fetch uses Effect HttpClientRequest.
 import { AccessLogin, sameText } from "@rat-stack/core/admin-access";
 import { Clock, Effect, Layer, Option, Result, Schema } from "effect";
 import { Base64Url } from "effect/encoding";
