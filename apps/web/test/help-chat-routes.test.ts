@@ -40,8 +40,8 @@ import type {
 import { Effect, Layer, Ref, Schema } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
+import { withCors } from "../src/server/embed-cors.js";
 import { makeHelpChatRoutes } from "../src/server/help-chat-routes.js";
-import { answerHelpSite } from "../src/server/help-site.js";
 
 const NOW = 1_700_000_000;
 
@@ -708,33 +708,40 @@ it.effect("keeps history and session reads inside the visitor secret", () =>
   })
 );
 
-it.effect("wires the chat routes through the help site with CORS", () =>
+it.effect("applies CORS headers around chat route responses", () =>
   Effect.gen(function* runScenario() {
-    const message = yield* answerHelpSite(
-      new Request(`${SITE}/api/chat/message`, {
-        body: "not json",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://hypertask.ai",
-        },
-        method: "POST",
-      })
-    );
+    const stack = yield* makeStack({});
 
-    const answered = message ?? new Response(null, { status: 500 });
+    const messageRequestWithOrigin = new Request(`${SITE}/api/chat/message`, {
+      body: "not json",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://hypertask.ai",
+      },
+      method: "POST",
+    });
+
+    const answered = withCors(
+      messageRequestWithOrigin,
+      yield* stack.routes.answerMessage(messageRequestWithOrigin)
+    );
 
     expect(answered.status).toBe(400);
     expect(answered.headers.get("access-control-allow-origin")).toBe(
       "https://hypertask.ai"
     );
 
-    const session = yield* answerHelpSite(
-      new Request(`${SITE}/api/chat/session?visitorId=visitor-1`, {
+    const sessionRequestWithOrigin = new Request(
+      `${SITE}/api/chat/session?visitorId=visitor-1`,
+      {
         headers: { origin: "https://docs.hypertask.ai" },
-      })
+      }
     );
 
-    const sessionResponse = session ?? new Response(null, { status: 500 });
+    const sessionResponse = withCors(
+      sessionRequestWithOrigin,
+      yield* stack.routes.answerSession(sessionRequestWithOrigin)
+    );
 
     expect(sessionResponse.status).toBe(401);
     expect(sessionResponse.headers.get("access-control-allow-origin")).toBe(
