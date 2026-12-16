@@ -1,3 +1,4 @@
+// @effect-diagnostics unstableApiUsage:off -- Admin dashboard commands use Effect HttpClient.
 import { Effect, Schema } from "effect";
 import {
   FetchHttpClient,
@@ -13,7 +14,7 @@ import { Theme } from "./model.js";
 
 const SentReply = Schema.Struct({ id: Schema.String });
 
-const readSentReply = HttpClientResponse.schemaJson(SentReply);
+const readSentReply = HttpClientResponse.schemaBodyJson(SentReply);
 
 const adminApiPath = (path: string): string => sitePath(`/admin/api${path}`);
 
