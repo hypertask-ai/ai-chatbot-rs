@@ -315,7 +315,7 @@ const silentChatRoom: ChatRoomOperations = {
 };
 
 export const durableChatRoomLayer = <RoomId>(
-  namespace: CloudflareDurableObjectNamespace<RoomId> | undefined
+  namespace?: CloudflareDurableObjectNamespace<RoomId> | undefined
 ): Layer.Layer<ChatRoom> =>
   namespace === undefined
     ? Layer.succeed(ChatRoom, silentChatRoom)
