@@ -177,6 +177,7 @@ const answerResolvedRequest = <RoomId>(
 ): Effect.Effect<Response | null> =>
   Effect.gen(function* answerLiveResolvedRequest() {
     const stores = HelpD1.createD1HelpStores(resolved.database);
+
     const runtimeLayer = LiveAdapters.makeLiveHelpRuntimeLayers(
       resolved.runtimeEnv
     );

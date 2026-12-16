@@ -52,7 +52,7 @@ export const answerHelpSite = <RoomId = unknown>(
   request: Request,
   env?: HelpLiveWorkerEnv<RoomId>
 ): Effect.Effect<Response | null> =>
-  Effect.gen(function* answerHelpSite() {
+  Effect.gen(function* handleHelpSiteRequest() {
     const { pathname } = new URL(request.url);
     const route = routeOf(pathname);
     const answersPage = request.method === "GET" || request.method === "HEAD";

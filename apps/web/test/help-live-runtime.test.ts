@@ -303,16 +303,20 @@ describe("live Help worker runtime", () => {
     () =>
       Effect.gen(function* unboundFallback() {
         const d1 = fakeD1(() => []);
-        const limiter = limiterOf(true).limiter;
+        const { limiter } = limiterOf(true);
+
         const request = handoffRequestOf(
           `${SITE}${sitePath("/api/chat/handoff")}`
         );
+
         const staticRedirect = new Request(`${SITE}${sitePath("/en")}`);
         const withoutEnv = yield* answerHelpSite(staticRedirect);
+
         const withPartialEnv = yield* answerHelpSite(
           new Request(`${SITE}${sitePath("/en")}`),
           { DB: d1.database }
         );
+
         const missingDatabaseEnv: HelpLiveWorkerEnv = {
           ANTHROPIC_API_KEY: "test-anthropic-key",
           ANTHROPIC_MODEL: HAIKU_MODEL,
@@ -344,7 +348,7 @@ describe("live Help worker runtime", () => {
 
   it("refuses any AnswerModel other than claude-haiku-5-5", () => {
     const d1 = fakeD1(() => []);
-    const limiter = limiterOf(true).limiter;
+    const { limiter } = limiterOf(true);
 
     const env: HelpLiveWorkerEnv = {
       ANTHROPIC_API_KEY: "test-anthropic-key",
@@ -368,6 +372,7 @@ describe("live Help worker runtime", () => {
         const d1 = fakeD1(d1ReplyOf);
         const limiter = limiterOf(true);
         const roomCapture: RoomCapture = { names: [], requests: [] };
+
         const env = liveEnvOf(
           keys,
           d1,
@@ -477,16 +482,19 @@ describe("live Help worker runtime", () => {
       const d1 = fakeD1(d1ReplyOf);
       const limiter = limiterOf(true);
       const roomCapture: RoomCapture = { names: [], requests: [] };
+
       const env = liveEnvOf(
         keys,
         d1,
         limiter.limiter,
         roomNamespaceOf(roomCapture)
       );
+
       const root = yield* answerLiveOf(
         env,
         handoffRequestOf(`${SITE}/api/chat/handoff`)
       );
+
       const published = yield* answerLiveOf(
         env,
         handoffRequestOf(`${SITE}${sitePath("/api/chat/handoff")}`)
