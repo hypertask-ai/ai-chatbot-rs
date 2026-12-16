@@ -105,7 +105,7 @@ const tokenUsageOf = (row: ChatMessageRow) => {
     row.input_tokens === null &&
     row.output_tokens === null
   ) {
-    return undefined;
+    return;
   }
 
   return {
@@ -164,7 +164,7 @@ const decodeConversation = (
     const [row] = rows;
 
     if (row === undefined) {
-      return undefined;
+      return;
     }
 
     const raw = yield* Schema.decodeUnknownEffect(ChatConversationRowSchema)(
@@ -184,7 +184,7 @@ const decodeReturningCustomer = (
     const [row] = rows;
 
     if (row === undefined) {
-      return undefined;
+      return;
     }
 
     const raw = yield* Schema.decodeUnknownEffect(ReturningCustomerRowSchema)(
@@ -226,7 +226,7 @@ const decodeCachedAnswer = (
     const [row] = rows;
 
     if (row === undefined) {
-      return undefined;
+      return;
     }
 
     const cached = yield* Schema.decodeUnknownEffect(FirstAnswerCacheRowSchema)(
@@ -455,7 +455,7 @@ export const firstAnswerCacheLayer = <E, R>(
             const cacheKey = normalizeQuestion(question);
 
             if (cacheKey === "") {
-              return undefined;
+              return;
             }
 
             const rows = yield* source
