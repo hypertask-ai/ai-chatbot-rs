@@ -108,10 +108,12 @@ const recordingEmail = (outcome: boolean) =>
     };
   });
 
+const defaultClock: ChatClockValue = { now: Effect.succeed(CHAT_SECOND) };
+
 const stackOf = (
   seed: readonly ChatConversationSeed[],
   seededMessages: readonly ChatMessage[] = [],
-  clock: ChatClockValue = { now: Effect.succeed(CHAT_SECOND) }
+  clock: ChatClockValue = defaultClock
 ) =>
   Effect.gen(function* buildStack() {
     const conversations = yield* memoryChatConversations(seed);
@@ -392,15 +394,14 @@ it.effect("moves a handoff to a person, replies and alerts Telegram", () =>
         updatedAt: CHAT_SECOND,
       }),
     ]);
-    expect(yield* stack.messages.messages).toEqual([
-      {
-        content: HANDOFF_REPLY,
-        conversationId: "c1",
-        createdAt: CHAT_SECOND,
-        id: expect.any(String),
-        role: "bot",
-      },
-    ]);
+    const savedMessages = yield* stack.messages.messages;
+
+    expect(savedMessages).toHaveLength(1);
+    expect(savedMessages[0]?.content).toBe(HANDOFF_REPLY);
+    expect(savedMessages[0]?.conversationId).toBe("c1");
+    expect(savedMessages[0]?.createdAt).toBe(CHAT_SECOND);
+    expect(savedMessages[0]?.role).toBe("bot");
+    expect(savedMessages[0]?.id.length).toBeGreaterThan(0);
     expect(yield* stack.alerts.alerts).toEqual([
       {
         conversationId: "c1",
