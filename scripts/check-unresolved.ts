@@ -1,27 +1,78 @@
+import { NodeRuntime } from "@effect/platform-node";
+import { Clock, Console, Effect } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+
 import {
   fetchUnresolvedConversations,
   formatUnresolvedConversations,
+  SupportFetchError,
+  SupportToolError,
+} from "../packages/core/src/support-mcp.ts";
+import type {
+  SupportFetch,
+  SupportFetchRequest,
+  SupportFetchResponse,
 } from "../packages/core/src/support-mcp.ts";
 
-const envValue = (name: string): string => {
+const envValue = (name: string): Effect.Effect<string, SupportToolError> => {
   const value = process.env[name];
-  if (value === undefined || value.trim() === "") {
-    throw new Error(
-      `Missing ${name}. Fix: set ${name} before running scripts/check-unresolved.ts.`
-    );
-  }
-  return value;
+  return value === undefined || value.trim() === ""
+    ? Effect.fail(
+        new SupportToolError({
+          detail: `Missing ${name}`,
+          fix: `set ${name} before running scripts/check-unresolved.ts.`,
+        })
+      )
+    : Effect.succeed(value);
 };
 
-const main = async (): Promise<void> => {
-  const nowSeconds = Math.round(Date.now() / 1000);
-  const rows = await fetchUnresolvedConversations({
-    adminToken: envValue("ADMIN_PASSWORD"),
-    fetch: (url, request) => fetch(url, request),
-    helpSiteUrl: envValue("HELP_SITE_URL"),
+const executeRequest =
+  (client: HttpClient.HttpClient) =>
+  (
+    url: string,
+    request: SupportFetchRequest
+  ): Effect.Effect<SupportFetchResponse, SupportFetchError> =>
+    Effect.gen(function* sendSupportRequest() {
+      const httpRequest =
+        request.method === "POST"
+          ? HttpClientRequest.post(url, {
+              headers: request.headers,
+            }).pipe(
+              HttpClientRequest.bodyText(request.body ?? "", "application/json")
+            )
+          : HttpClientRequest.get(url, { headers: request.headers });
+      const response = yield* client
+        .execute(httpRequest)
+        .pipe(
+          Effect.mapError(
+            (error) => new SupportFetchError({ detail: error.message, url })
+          )
+        );
+      return {
+        json: () =>
+          response.json.pipe(
+            Effect.mapError(
+              (error) => new SupportFetchError({ detail: error.message, url })
+            )
+          ),
+        ok: response.status >= 200 && response.status < 300,
+        status: response.status,
+      };
+    });
+
+const program = Effect.gen(function* checkUnresolved() {
+  const adminToken = yield* envValue("ADMIN_PASSWORD");
+  const helpSiteUrl = yield* envValue("HELP_SITE_URL");
+  const client = yield* HttpClient.HttpClient;
+  const fetch: SupportFetch = executeRequest(client);
+  const nowSeconds = Math.round((yield* Clock.currentTimeMillis) / 1000);
+  const rows = yield* fetchUnresolvedConversations({
+    adminToken,
+    fetch,
+    helpSiteUrl,
     nowSeconds,
   });
-  console.log(formatUnresolvedConversations(rows, nowSeconds));
-};
+  yield* Console.log(formatUnresolvedConversations(rows, nowSeconds));
+});
 
-await main();
+NodeRuntime.runMain(program.pipe(Effect.provide(FetchHttpClient.layer)));

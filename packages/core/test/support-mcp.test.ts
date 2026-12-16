@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 
 import {
   dispatchSupportTool,
@@ -28,10 +29,15 @@ const mockConfig = (
   readonly config: SupportToolConfig;
 } => {
   const calls: RecordedRequest[] = [];
-  const mockFetch: SupportFetch = async (url, request) => {
-    calls.push({ request, url });
-    return { json: async () => payload, ok: true, status: 200 };
-  };
+  const mockFetch: SupportFetch = (url, request) =>
+    Effect.sync(() => {
+      calls.push({ request, url });
+      return {
+        json: () => Effect.succeed(payload),
+        ok: true,
+        status: 200,
+      };
+    });
   return {
     calls,
     config: {
@@ -58,71 +64,78 @@ describe("support MCP tools", () => {
     }
   });
 
-  it("sends the admin bearer token and refuses a missing one", async () => {
-    const { calls, config } = mockConfig({ id: "msg-1" });
-    const outcome = await dispatchSupportTool(
-      "accept_handoff",
-      { conversation_id: "conv-1" },
-      config
-    );
-    expect(outcome.content[0]?.text).toContain("human mode");
-    expect(calls[0]?.url).toBe(
-      "https://help.example/admin/api/conversations/conv-1/accept"
-    );
-    expect(calls[0]?.request.method).toBe("POST");
-    expect(calls[0]?.request.headers.Authorization).toBe(
-      "Bearer test-admin-token"
-    );
-
-    const missing = mockConfig({}, "");
-    await expect(
-      dispatchSupportTool(
-        "close_conversation",
+  it.effect("sends the admin bearer token and refuses a missing one", () =>
+    Effect.gen(function* sendsBearerToken() {
+      const { calls, config } = mockConfig({ id: "msg-1" });
+      const outcome = yield* dispatchSupportTool(
+        "accept_handoff",
         { conversation_id: "conv-1" },
-        missing.config
-      )
-    ).rejects.toThrow("ADMIN_PASSWORD");
-    expect(missing.calls).toHaveLength(0);
-  });
+        config
+      );
+      expect(outcome.content[0]?.text).toContain("human mode");
+      expect(calls[0]?.url).toBe(
+        "https://help.example/admin/api/conversations/conv-1/accept"
+      );
+      expect(calls[0]?.request.method).toBe("POST");
+      expect(calls[0]?.request.headers.Authorization).toBe(
+        "Bearer test-admin-token"
+      );
 
-  it("dispatches read tools through the D1 endpoint", async () => {
-    const { calls, config } = mockConfig({
-      result: [
-        {
-          results: [
-            {
-              category: "billing",
-              excerpt: "How billing works",
-              slug: "billing",
-              title: "Billing",
-            },
-          ],
-        },
-      ],
-      success: true,
-    });
-    const outcome = await dispatchSupportTool("list_articles", {}, config);
-    expect(outcome.content[0]?.text).toContain("1 article(s)");
-    expect(outcome.content[0]?.text).toContain("Billing");
-    expect(calls[0]?.url).toContain("/d1/database/test-database/query");
-    expect(calls[0]?.request.headers.Authorization).toBe(
-      "Bearer test-api-token"
-    );
-  });
+      const missing = mockConfig({}, "");
+      const error = yield* Effect.flip(
+        dispatchSupportTool(
+          "close_conversation",
+          { conversation_id: "conv-1" },
+          missing.config
+        )
+      );
+      expect(error.message).toContain("ADMIN_PASSWORD");
+      expect(missing.calls).toHaveLength(0);
+    })
+  );
 
-  it("dispatches write tools with the reply body", async () => {
-    const { calls, config } = mockConfig({ id: "msg-42" });
-    const outcome = await dispatchSupportTool(
-      "reply_to_conversation",
-      { conversation_id: "conv-7", message: "On it" },
-      config
-    );
-    expect(outcome.content[0]?.text).toBe("Reply sent (msg ID: msg-42).");
-    expect(calls[0]?.url).toBe(
-      "https://help.example/admin/api/conversations/conv-7/message"
-    );
-    expect(calls[0]?.request.body).toBe(JSON.stringify({ content: "On it" }));
-  });
+  it.effect("dispatches read tools through the D1 endpoint", () =>
+    Effect.gen(function* dispatchesReadTool() {
+      const { calls, config } = mockConfig({
+        result: [
+          {
+            results: [
+              {
+                category: "billing",
+                excerpt: "How billing works",
+                slug: "billing",
+                title: "Billing",
+              },
+            ],
+          },
+        ],
+        success: true,
+      });
+      const outcome = yield* dispatchSupportTool("list_articles", {}, config);
+      expect(outcome.content[0]?.text).toContain("1 article(s)");
+      expect(outcome.content[0]?.text).toContain("Billing");
+      expect(calls[0]?.url).toContain("/d1/database/test-database/query");
+      expect(calls[0]?.request.headers.Authorization).toBe(
+        "Bearer test-api-token"
+      );
+    })
+  );
+
+  it.effect("dispatches write tools with the reply body", () =>
+    Effect.gen(function* dispatchesWriteTool() {
+      const { calls, config } = mockConfig({ id: "msg-42" });
+      const outcome = yield* dispatchSupportTool(
+        "reply_to_conversation",
+        { conversation_id: "conv-7", message: "On it" },
+        config
+      );
+      expect(outcome.content[0]?.text).toBe("Reply sent (msg ID: msg-42).");
+      expect(calls[0]?.url).toBe(
+        "https://help.example/admin/api/conversations/conv-7/message"
+      );
+      expect(calls[0]?.request.body).toBe(JSON.stringify({ content: "On it" }));
+    })
+  );
 
   it("flags unresolved conversations that still need a reply", () => {
     const waiting = unresolvedRowOf({
@@ -159,40 +172,44 @@ describe("support MCP tools", () => {
     expect(unresolvedOlderThan(reopened, 1500)).toBe(false);
   });
 
-  it("fetches and filters stale unresolved conversations from the help site", async () => {
-    const { calls, config } = mockConfig([
-      {
-        id: "conv-1",
-        last_admin_reply_time: null,
-        last_user_msg: "Waiting",
-        last_user_msg_time: 1000,
-        status: "handoff_requested",
-        visitor_email: "visitor@example.com",
-        visitor_name: "Visitor",
-      },
-      {
-        id: "conv-2",
-        last_admin_reply_time: 2000,
-        last_user_msg: "Answered",
-        last_user_msg_time: 1500,
-        status: "human",
-        visitor_email: "",
-        visitor_name: "",
-      },
-    ]);
-    const rows = await fetchUnresolvedConversations({
-      adminToken: config.adminToken,
-      fetch: config.fetch,
-      helpSiteUrl: config.helpSiteUrl,
-      nowSeconds: 4000,
-    });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.id).toBe("conv-1");
-    expect(calls[0]?.url).toBe(
-      "https://help.example/admin/api/conversations?archived=false"
-    );
-    expect(calls[0]?.request.headers.Authorization).toBe(
-      "Bearer test-admin-token"
-    );
-  });
+  it.effect(
+    "fetches and filters stale unresolved conversations from the help site",
+    () =>
+      Effect.gen(function* fetchesUnresolved() {
+        const { calls, config } = mockConfig([
+          {
+            id: "conv-1",
+            last_admin_reply_time: null,
+            last_user_msg: "Waiting",
+            last_user_msg_time: 1000,
+            status: "handoff_requested",
+            visitor_email: "visitor@example.com",
+            visitor_name: "Visitor",
+          },
+          {
+            id: "conv-2",
+            last_admin_reply_time: 2000,
+            last_user_msg: "Answered",
+            last_user_msg_time: 1500,
+            status: "human",
+            visitor_email: "",
+            visitor_name: "",
+          },
+        ]);
+        const rows = yield* fetchUnresolvedConversations({
+          adminToken: config.adminToken,
+          fetch: config.fetch,
+          helpSiteUrl: config.helpSiteUrl,
+          nowSeconds: 4000,
+        });
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.id).toBe("conv-1");
+        expect(calls[0]?.url).toBe(
+          "https://help.example/admin/api/conversations?archived=false"
+        );
+        expect(calls[0]?.request.headers.Authorization).toBe(
+          "Bearer test-admin-token"
+        );
+      })
+  );
 });
