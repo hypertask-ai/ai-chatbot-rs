@@ -149,7 +149,7 @@ it.effect(
         })
       );
 
-      const request = (yield* stack.modelRequests)[0];
+      const [request] = yield* stack.modelRequests;
 
       expect(frames).toEqual([
         connectedEvent({ conversationId: "conv-1", messageId: "msg-1" }),
@@ -201,7 +201,7 @@ it.effect(
         })
       );
 
-      const request = (yield* stack.modelRequests)[0];
+      const [request] = yield* stack.modelRequests;
 
       expect(frames.map((frame) => frame.type)).toEqual([
         "connected",
