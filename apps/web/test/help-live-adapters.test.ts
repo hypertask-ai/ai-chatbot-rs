@@ -103,6 +103,7 @@ const capturingHttpClient = (
   HttpClient.make((request) =>
     Effect.gen(function* captureHttpRequest() {
       const { body } = request;
+
       const bytes = Predicate.isTagged(body, "Uint8Array")
         ? body.body
         : new Uint8Array();
@@ -135,10 +136,12 @@ describe("live Cloudflare Help adapters", () => {
       Effect.gen(function* limitThroughBindings() {
         const allowedChat = limiterOf(true);
         const allowedNew = limiterOf(true);
+
         const allowedLayer = cloudflareRateLimitsLayer({
           CHAT_LIMITER: allowedChat.limiter,
           NEW_CONV_LIMITER: allowedNew.limiter,
         });
+
         const allowed = yield* Effect.gen(function* useAllowedLimits() {
           const limits = yield* ChatRateLimits;
           const chat = yield* limits.limitChat("203.0.113.7");
@@ -156,10 +159,12 @@ describe("live Cloudflare Help adapters", () => {
 
         const rejectedChat = limiterOf(false);
         const rejectedNew = limiterOf(false);
+
         const blockedLayer = cloudflareRateLimitsLayer({
           CHAT_LIMITER: rejectedChat.limiter,
           NEW_CONV_LIMITER: rejectedNew.limiter,
         });
+
         const blocked = yield* Effect.gen(function* useBlockedLimits() {
           const limits = yield* ChatRateLimits;
           const chat = yield* limits.limitChat("203.0.113.7");
@@ -249,6 +254,7 @@ describe("live Cloudflare Help adapters", () => {
     () =>
       Effect.gen(function* sendResendEmail() {
         const captured = yield* Ref.make<readonly CapturedRequest[]>([]);
+
         const operations = resendHandoffEmailOperations({
           apiKey: "resend-test-key",
           client: capturingHttpClient(captured, 200),
@@ -297,6 +303,7 @@ describe("live Cloudflare Help adapters", () => {
         expect(yield* Ref.get(captured)).toEqual([]);
 
         const failureCaptured = yield* Ref.make<readonly CapturedRequest[]>([]);
+
         const failed = resendHandoffEmailOperations({
           apiKey: "resend-test-key",
           client: capturingHttpClient(failureCaptured, 500),
@@ -326,7 +333,7 @@ describe("live Cloudflare Help adapters", () => {
       )
     ).toBe(true);
 
-    const limiter = limiterOf(true).limiter;
+    const { limiter } = limiterOf(true);
 
     expect(() =>
       makeLiveHelpRuntimeLayers({
@@ -355,6 +362,7 @@ describe("live Cloudflare Help adapters", () => {
         const requests: Request[] = [];
         const roomNames: string[] = [];
         const roomIds: string[] = [];
+
         const namespace: CloudflareDurableObjectNamespace<string> = {
           get: (id) => {
             roomIds.push(id);
@@ -421,8 +429,9 @@ describe("live Cloudflare Help adapters", () => {
   it.effect("degrades safely when CHAT_ROOM is unbound or unreachable", () =>
     Effect.gen(function* degradeChatRoom() {
       const unbound = yield* ChatRoom.pipe(
-        Effect.provide(durableChatRoomLayer(undefined))
+        Effect.provide(durableChatRoomLayer())
       );
+
       const sent = yield* unbound
         .visitorMessage({
           content: "Hi",
@@ -443,6 +452,7 @@ describe("live Cloudflare Help adapters", () => {
       const degraded = yield* ChatRoom.pipe(
         Effect.provide(durableChatRoomLayer(failing))
       );
+
       const survived = yield* degraded
         .visitorMessage({
           content: "Hi",
@@ -463,6 +473,7 @@ describe("live Cloudflare Help adapters", () => {
         CHAT_LIMITER: limiterOf(true).limiter,
         NEW_CONV_LIMITER: limiterOf(true).limiter,
       };
+
       const layer = makeLiveHelpRuntimeLayers(env);
 
       return Effect.gen(function* useComposedRuntime() {
@@ -478,9 +489,11 @@ describe("live Cloudflare Help adapters", () => {
           const room = yield* ChatRoom;
           const chat = yield* limits.limitChat("203.0.113.7");
           const context = yield* articles.forQuestion("change my plan");
+
           const sources = yield* citations.sourcesFor(
             "See https://help.hypertask.ai/help/pricing-plans"
           );
+
           const cleaned = yield* cleanup.clean({
             conversationId: "conv-1",
             text: "Costs $16. [PROFILE_NAME: Ada] [PROFILE_EMAIL: ada@example.com] [PROFILE_ACCOUNT: paid] [HANDOFF]",
@@ -493,6 +506,7 @@ describe("live Cloudflare Help adapters", () => {
           });
 
           const delivered = yield* email.deliver(handoffMessage);
+
           const alerted = yield* alerts.newConversation({
             conversationId: "conv-1",
             isEval: true,

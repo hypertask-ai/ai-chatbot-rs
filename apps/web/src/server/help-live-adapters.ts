@@ -235,7 +235,7 @@ export const helpSourcesFor = (answer: string): readonly ChatCitation[] => {
 
     const index = lower.indexOf(title.toLowerCase());
 
-    if (index >= 0) {
+    if (index !== -1) {
       titled.push({ index, slug: source.slug });
     }
   }
