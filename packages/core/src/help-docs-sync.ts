@@ -1,3 +1,5 @@
+import { plainTextOf } from "./help-article-html.js";
+
 type CategoryLookup = Readonly<Record<string, string>>;
 
 interface DocsMarkdownContent {
@@ -416,7 +418,7 @@ export const splitFrontmatter = (source: string): Frontmatter => {
     body = body.replace(/^\s+/u, "");
 
     const match = body.startsWith("---")
-      ? /^---\r?\n(?<block>[\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(body)
+      ? /^---\r?\n(?<block>(?:[\s\S]*?\r?\n)?)---(?:\r?\n|$)/u.exec(body)
       : null;
 
     if (match === null) {
@@ -558,8 +560,7 @@ const htmlListsToMarkdown = (text: string): string =>
       for (const found of inner.matchAll(
         /<li\b[^>]*>(?<item>[\s\S]*?)<\/li>/giu
       )) {
-        const item = (found.groups?.item ?? "")
-          .replaceAll(/<\/?div\b[^>]*>/giu, " ")
+        const item = plainTextOf(found.groups?.item ?? "", " ")
           .replaceAll(/\s+/gu, " ")
           .trim();
 
@@ -930,6 +931,7 @@ export const docsMarkdown = (
 
   text = mapProse(text, cleanProse);
   text = mapProse(text, stripInternalNotes);
+  text = stripAiAllowanceDollars(text);
   text = resolveLinks(text, relativePath);
   text = text
     .replaceAll(/[ \t]+$/gmu, "")
