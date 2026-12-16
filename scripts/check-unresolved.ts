@@ -1,4 +1,3 @@
-import { NodeRuntime } from "@effect/platform-node";
 import { Clock, Console, Effect } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
@@ -75,4 +74,26 @@ const program = Effect.gen(function* checkUnresolved() {
   yield* Console.log(formatUnresolvedConversations(rows, nowSeconds));
 });
 
-NodeRuntime.runMain(program.pipe(Effect.provide(FetchHttpClient.layer)));
+await Effect.runPromise(
+  program.pipe(
+    Effect.catchTags({
+      SupportFetchError: (error) =>
+        Console.error(`${error.detail} (${error.url})`).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              process.exitCode = 1;
+            })
+          )
+        ),
+      SupportToolError: (error) =>
+        Console.error(`${error.detail}: ${error.fix}`).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              process.exitCode = 1;
+            })
+          )
+        ),
+    }),
+    Effect.provide(FetchHttpClient.layer)
+  )
+);
