@@ -316,6 +316,9 @@ importers:
       '@rat-stack/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@rat-stack/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@rat-stack/haiku':
         specifier: workspace:*
         version: link:../../packages/haiku
