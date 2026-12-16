@@ -169,7 +169,16 @@ it.effect("returns a live plan with adopted bindings and vars", () =>
       retain: true,
     });
 
-    for (const binding of Object.values(plan.bindings)) {
+    const allBindings = [
+      plan.bindings.AI,
+      plan.bindings.CF_VERSION_METADATA,
+      plan.bindings.CHAT_LIMITER,
+      plan.bindings.CHAT_ROOM,
+      plan.bindings.DB,
+      plan.bindings.NEW_CONV_LIMITER,
+    ];
+
+    for (const binding of allBindings) {
       expect(binding.adopt).toBe(true);
       expect(binding.retain).toBe(true);
     }
@@ -204,6 +213,7 @@ it.effect("never includes a secret value or database id in the summary", () =>
     const staticPrior = resolveHelpLiveBindings({
       HELP_DB_ID: fixtureEnv.HELP_DB_ID,
     });
+
     const staticSummary = formatHelpLiveBindingsSummary(staticPrior);
 
     for (const value of Object.values(fixtureEnv)) {
@@ -217,6 +227,7 @@ it("forwards all eight live env names to the preview Worker deploy step", () => 
     new URL("../../../.github/workflows/publish-ratstack.yml", import.meta.url),
     "utf-8"
   );
+
   const deployStart = workflow.indexOf("- name: Deploy the preview Worker");
   const deployEnd = workflow.indexOf("- name:", deployStart + 1);
 
@@ -233,10 +244,10 @@ it("forwards all eight live env names to the preview Worker deploy step", () => 
   }
 
   expect(deployStep).toContain(
-    "CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}"
+    `CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}`
   );
   expect(deployStep).toContain(
-    "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
+    `CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}`
   );
   expect(deployStep).toContain("alchemy deploy --stage prod --yes");
 });
