@@ -10,6 +10,8 @@ export {
 
 export { FileInspector } from "./file-inspector.js";
 
+export { SupportFetchError } from "./support-fetch-error.js";
+
 export {
   HelpArticle,
   HelpArticleMatch,
