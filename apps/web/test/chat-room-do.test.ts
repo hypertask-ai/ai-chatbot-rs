@@ -26,6 +26,7 @@ const fakeSocket = (): FakeSocket => {
     string,
     readonly ((event: ChatRoomSocketEvent) => void)[]
   >();
+
   const frames: string[] = [];
   const closed: ClosedFrame[] = [];
   let accepted = false;
@@ -132,9 +133,11 @@ describe("chat room durable object handler", () => {
 
         const firstFrame = userFrame("first", "m-1", 1000);
         const secondFrame = userFrame("second", "m-2", 2000);
+
         const firstBroadcast = yield* handler.fetch(
           broadcastRequest(firstFrame)
         );
+
         const secondBroadcast = yield* handler.fetch(
           broadcastRequest(secondFrame)
         );
@@ -150,6 +153,7 @@ describe("chat room durable object handler", () => {
         first.emitClose();
 
         const thirdFrame = userFrame("third", "m-3", 3000);
+
         const thirdBroadcast = yield* handler.fetch(
           broadcastRequest(thirdFrame)
         );
@@ -169,6 +173,7 @@ describe("chat room durable object handler", () => {
       yield* connect("visitor");
 
       const socket = socketAt(sockets, 0);
+
       const malformed = [
         "not json",
         JSON.stringify({ content: "hi", id: "m-1" }),

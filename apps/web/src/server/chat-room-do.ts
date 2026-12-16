@@ -1,5 +1,5 @@
 import * as ChatRoomCore from "@rat-stack/core";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Predicate, Schema } from "effect";
 
 export const ChatRoomRoleSchema = Schema.Literals(["admin", "visitor"]);
 
@@ -50,24 +50,24 @@ interface CloudflareWebSocketPair {
   readonly 1: ChatRoomSocket;
 }
 
-interface CloudflareWebSocketPairConstructor {
-  new (): CloudflareWebSocketPair;
-}
+type CloudflareWebSocketPairConstructor = new () => CloudflareWebSocketPair;
 
-interface CloudflareWebSocketGlobal {
-  readonly WebSocketPair?: CloudflareWebSocketPairConstructor;
-}
+const WebSocketPairConstructorSchema =
+  Schema.declare<CloudflareWebSocketPairConstructor>(
+    (value): value is CloudflareWebSocketPairConstructor =>
+      Predicate.isFunction(value)
+  );
 
 const cloudflarePairFactory: ChatRoomPairFactory = () => {
-  // SAFETY: Cloudflare Workers exposes the WebSocketPair constructor on globalThis.
-  const scope = globalThis as CloudflareWebSocketGlobal;
-  const Pair = scope.WebSocketPair;
+  const Pair = Schema.decodeUnknownOption(WebSocketPairConstructorSchema)(
+    Object.getOwnPropertyDescriptor(globalThis, "WebSocketPair")?.value
+  );
 
-  if (Pair === undefined) {
+  if (Option.isNone(Pair)) {
     throw new Error("WebSocketPair is unavailable in this runtime.");
   }
 
-  const pair = new Pair();
+  const pair = new Pair.value();
   const { 0: client, 1: server } = pair;
 
   return { client, server };
@@ -135,6 +135,7 @@ export const createChatRoomHandler = (
     const handleUpgrade = (request: Request, url: URL) =>
       Effect.gen(function* handleUpgradeSocket() {
         const requestedRole = url.searchParams.get("role");
+
         const role = decodeRole(
           requestedRole === null || requestedRole === ""
             ? "visitor"
@@ -158,7 +159,7 @@ export const createChatRoomHandler = (
 
         server.accept();
         server.addEventListener("message", (event) => {
-          const data = event.data;
+          const { data } = event;
 
           if (data === "ping") {
             server.send("pong");
