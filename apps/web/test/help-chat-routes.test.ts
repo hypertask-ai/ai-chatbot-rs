@@ -710,7 +710,7 @@ it.effect("keeps history and session reads inside the visitor secret", () =>
 
 it.effect("applies CORS headers around chat route responses", () =>
   Effect.gen(function* runScenario() {
-    const stack = yield* makeStack({});
+    const stack = yield* buildStack();
 
     const messageRequestWithOrigin = new Request(`${SITE}/api/chat/message`, {
       body: "not json",
