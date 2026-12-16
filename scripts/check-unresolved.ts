@@ -1,3 +1,5 @@
+// @effect-diagnostics unstableApiUsage:off -- This one-shot Node CLI calls the help admin API over Effect HttpClient.
+// @effect-diagnostics unstableApiUsage:off -- This Node CLI uses Effect HttpClient to check unresolved conversations.
 import { Clock, Console, Effect } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
